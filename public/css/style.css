@@ -306,3 +306,9 @@ body.force-rotate #rotate { display: flex; }
   #crosshair { transform: scale(1.25); }
   #crosshair.ads { transform: scale(.75); }
 }
+
+/* Barre de l'éditeur de disposition : compacte, centrée en haut */
+.le-bar { max-width: 56vw; gap: 6px 10px; padding: 4px 8px; font-size: 11px; }
+.le-bar span { flex-basis: 100%; text-align: center; }
+.le-bar input[type=range] { width: 110px; }
+.le-bar .mbtn.small { padding: 4px 10px; font-size: 11px; margin: 0; }
