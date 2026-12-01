@@ -27,7 +27,7 @@ const st = () => R(() => { const a = window.__RS, g = a.game; return { app: a.st
 
 try {
   await page.goto(BASE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__RS && window.__RS.state === 'title', null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__RS && window.__RS.state === 'title', null, { timeout: 90000 });
   ok('chargement + écran titre');
   await page.screenshot({ path: OUT + '01-title.png' });
 
@@ -42,16 +42,18 @@ try {
 
   // ---- insérer une pièce, menu, jouer
   await page.tap('#screen-title');
-  await page.waitForFunction(() => window.__RS.state === 'menu', null, { timeout: 5000 });
+  await page.waitForFunction(() => window.__RS.state === 'menu', null, { timeout: 15000 });
   ok('INSERT COIN → menu');
   await page.screenshot({ path: OUT + '03-menu.png' });
   await page.tap('[data-act=play]');
-  await page.waitForFunction(() => window.__RS.state === 'playing', null, { timeout: 5000 });
+  await page.waitForFunction(() => window.__RS.state === 'playing', null, { timeout: 15000 });
   const touchVisible = await R(() => !document.getElementById('touch-controls').classList.contains('hidden'));
   if (touchVisible) ok('commandes tactiles visibles'); else fail('commandes tactiles masquées');
 
-  // attendre le premier combat
-  await page.waitForFunction(() => window.__RS.game.state === 'combat', null, { timeout: 20000 });
+  // attendre le premier combat (temps de jeu accéléré : les runners CI rendent WebGL en logiciel)
+  await R((sp) => { window.__RS.timeScale = sp; }, SPEED);
+  await page.waitForFunction(() => window.__RS.game.state === 'combat', null, { timeout: 180000 });
+  await R(() => { window.__RS.timeScale = 1; });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: OUT + '04-combat1.png' });
 
@@ -73,7 +75,7 @@ try {
       t2 = mk(2, innerWidth * 0.6 + i * 6, innerHeight * 0.5, canvas);
       send('touchmove', [t1, t2], [t2], canvas);
     }
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 700));
     const firing = window.__RS.input.fire;
     send('touchend', [t1], [t2], canvas);
     send('touchend', [], [t1], fireEl);
@@ -88,20 +90,20 @@ try {
     const el = document.getElementById('tb-cover'); const r = el.getBoundingClientRect();
     const t = new Touch({ identifier: 9, target: el, clientX: r.left + 20, clientY: r.top + 20 });
     el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t], changedTouches: [t] }));
-    await new Promise((r2) => setTimeout(r2, 400));
+    await new Promise((r2) => setTimeout(r2, 1000));
     const covered = window.__RS.game.covered;
     el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [t] }));
-    await new Promise((r2) => setTimeout(r2, 400));
+    await new Promise((r2) => setTimeout(r2, 1000));
     return { covered, after: window.__RS.game.covered };
   });
   if (cov.covered && !cov.after) ok('couvert maintenu / relâché'); else fail('couvert : ' + JSON.stringify(cov));
 
   // ---- pause / reprise
   await page.tap('#btn-pause');
-  await page.waitForFunction(() => window.__RS.state === 'paused', null, { timeout: 3000 });
+  await page.waitForFunction(() => window.__RS.state === 'paused', null, { timeout: 15000 });
   await page.screenshot({ path: OUT + '05-pause.png' });
   await page.tap('[data-act=resume]');
-  await page.waitForFunction(() => window.__RS.state === 'playing', null, { timeout: 3000 });
+  await page.waitForFunction(() => window.__RS.state === 'playing', null, { timeout: 15000 });
   ok('pause / reprise');
 
   // ---- bot : vise et tire automatiquement jusqu'à la fin du niveau
@@ -129,7 +131,7 @@ try {
   }, SPEED);
 
   const seen = new Set(); const t0 = Date.now(); let last = '';
-  while (Date.now() - t0 < 420000) {
+  while (Date.now() - t0 < 1200000) {
     const s = await st();
     const key = s.game + ':' + s.zone;
     if (key !== last) { console.log(`   … ${((Date.now() - t0) / 1000).toFixed(0)}s  ${key}  vies=${s.lives} score=${s.score} fps=${s.fps}`); last = key; }
@@ -186,7 +188,7 @@ try {
   const touchHidden = await dp.evaluate(() => document.getElementById('touch-controls').classList.contains('hidden'));
   if (touchHidden) ok('PC : pas de boutons tactiles'); else fail('PC : boutons tactiles affichés');
   await dp.evaluate(() => { window.__RS.timeScale = 3; });
-  await dp.waitForFunction(() => window.__RS.game.state === 'combat', null, { timeout: 30000 });
+  await dp.waitForFunction(() => window.__RS.game.state === 'combat', null, { timeout: 180000 });
   await dp.evaluate(() => { window.__RS.timeScale = 1; window.__RS.game.p.ammo = 5; });
   await dp.keyboard.down('Space'); await dp.waitForTimeout(400);
   const c1 = await dp.evaluate(() => ({ cov: window.__RS.game.covered, rel: window.__RS.game.p.reloadT >= 0 }));
