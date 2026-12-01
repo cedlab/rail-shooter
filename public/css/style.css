@@ -282,3 +282,27 @@ body.force-rotate #rotate { display: flex; }
   .panel.menu { gap: 4px; }
 }
 @media (max-width: 640px) { .help-grid, #settings-form { grid-template-columns: 1fr; } }
+
+/* Résultats compacts sur écrans larges et bas (iPhone paysage) */
+@media (min-width: 600px) {
+  #res-lines { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; max-width: 680px; }
+}
+@media (max-height: 430px) {
+  .results h2 { font-size: 22px; margin-bottom: 2px; }
+  #res-total { font-size: 22px; margin-top: 4px; }
+  #res-rank { font-size: 18px; display: inline-block; margin-left: 12px; }
+  #res-total { display: inline-block; }
+  .ne-slot div { font-size: 26px; }
+  .ne-slot button { height: 24px; }
+  .ne-letters { margin: 2px 0; }
+}
+
+/* HUD plus grand sur grands écrans (PC) */
+@media (min-height: 600px) {
+  #hud-top-left { transform: scale(1.35); transform-origin: top left; }
+  #hud-top-right { transform: scale(1.35); transform-origin: top right; }
+  #hud-top-center { transform: translateX(-50%) scale(1.25); transform-origin: top center; }
+  #hud-bottom { transform: translateX(-50%) scale(1.35); transform-origin: bottom center; }
+  #crosshair { transform: scale(1.25); }
+  #crosshair.ads { transform: scale(.75); }
+}

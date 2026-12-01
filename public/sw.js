@@ -1,5 +1,5 @@
 // Service worker : jeu jouable hors ligne une fois chargé (stratégie « stale-while-revalidate »)
-const CACHE = 'robostrike-v1';
+const CACHE = 'robostrike-v2';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'vendor/three.module.min.js',
   'js/main.js', 'js/game.js', 'js/world.js', 'js/textures.js', 'js/effects.js', 'js/entities.js', 'js/boss.js',
