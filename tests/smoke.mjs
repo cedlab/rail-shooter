@@ -62,9 +62,14 @@ try {
     const g = window.__RS.game;
     const fire = document.getElementById('tb-fire').getBoundingClientRect();
     const fx = fire.left + fire.width / 2, fy = fire.top + fire.height / 2;
-    const mk = (id, x, y, target) => new Touch({ identifier: id, target, clientX: x, clientY: y, pageX: x, pageY: y, radiusX: 5, radiusY: 5, force: 1 });
+    // événements tactiles synthétiques (WebKit interdit « new Touch() » hors appareil réel)
+    const mk = (id, x, y, target) => ({ identifier: id, target, clientX: x, clientY: y, pageX: x, pageY: y });
     const fireEl = document.getElementById('tb-fire'), canvas = document.getElementById('view');
-    const send = (type, touches, changed, target) => target.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches, targetTouches: touches, changedTouches: changed }));
+    const send = (type, touches, changed, target) => {
+      const ev = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'touches', { value: touches }); Object.defineProperty(ev, 'changedTouches', { value: changed });
+      target.dispatchEvent(ev);
+    };
     const yaw0 = g.aimYaw, shots0 = g.p.shots;
     const t1 = mk(1, fx, fy, fireEl);
     send('touchstart', [t1], [t1], fireEl);
@@ -76,11 +81,11 @@ try {
       send('touchmove', [t1, t2], [t2], canvas);
     }
     await new Promise((r) => setTimeout(r, 700));
-    const firing = window.__RS.input.fire;
+    const firing = window.__RS.input.touchFire;
     send('touchend', [t1], [t2], canvas);
     send('touchend', [], [t1], fireEl);
     await new Promise((r) => setTimeout(r, 100));
-    return { dYaw: g.aimYaw - yaw0, shots: g.p.shots - shots0, firing, after: window.__RS.input.fire };
+    return { dYaw: g.aimYaw - yaw0, shots: g.p.shots - shots0, firing, after: window.__RS.input.touchFire };
   });
   if (mt.shots > 0 && Math.abs(mt.dYaw) > 0.01 && !mt.after) ok(`multitouch viser+tirer (tirs=${mt.shots}, Δlacet=${mt.dYaw.toFixed(3)})`);
   else fail('multitouch : ' + JSON.stringify(mt));
@@ -88,11 +93,12 @@ try {
   // ---- couvert (pouce gauche)
   const cov = await R(async () => {
     const el = document.getElementById('tb-cover'); const r = el.getBoundingClientRect();
-    const t = new Touch({ identifier: 9, target: el, clientX: r.left + 20, clientY: r.top + 20 });
-    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t], changedTouches: [t] }));
+    const t = { identifier: 9, target: el, clientX: r.left + 20, clientY: r.top + 20 };
+    const send = (type, touches) => { const ev = new Event(type, { bubbles: true, cancelable: true }); Object.defineProperty(ev, 'touches', { value: touches }); Object.defineProperty(ev, 'changedTouches', { value: [t] }); el.dispatchEvent(ev); };
+    send('touchstart', [t]);
     await new Promise((r2) => setTimeout(r2, 1000));
     const covered = window.__RS.game.covered;
-    el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [t] }));
+    send('touchend', []);
     await new Promise((r2) => setTimeout(r2, 1000));
     return { covered, after: window.__RS.game.covered };
   });
@@ -190,18 +196,23 @@ try {
   await dp.evaluate(() => { window.__RS.timeScale = 3; });
   await dp.waitForFunction(() => window.__RS.game.state === 'combat', null, { timeout: 180000 });
   await dp.evaluate(() => { window.__RS.timeScale = 1; window.__RS.game.p.ammo = 5; });
-  await dp.keyboard.down('Space'); await dp.waitForTimeout(400);
+  await dp.keyboard.down('Space');
+  await dp.waitForFunction(() => window.__RS.game.covered && window.__RS.game.p.reloadT >= 0, null, { timeout: 20000 }).catch(() => {});
   const c1 = await dp.evaluate(() => ({ cov: window.__RS.game.covered, rel: window.__RS.game.p.reloadT >= 0 }));
-  await dp.keyboard.up('Space'); await dp.waitForTimeout(1300);
+  await dp.keyboard.up('Space');
+  await dp.waitForFunction(() => window.__RS.game.p.reloadT < 0 && !window.__RS.game.covered, null, { timeout: 20000 }).catch(() => {});
   if (c1.cov && c1.rel) ok('PC : Espace = couvert + rechargement auto'); else fail('PC couvert ' + JSON.stringify(c1));
   await dp.evaluate(() => { window.__RS.game.p.ammo = 3; });
-  await dp.keyboard.press('KeyR'); await dp.waitForTimeout(1400);
+  await dp.keyboard.press('KeyR');
+  await dp.waitForFunction(() => window.__RS.game.p.ammo === 12, null, { timeout: 20000 }).catch(() => {});
   const am = await dp.evaluate(() => window.__RS.game.p.ammo);
   if (am === 12) ok('PC : R = recharger'); else fail('PC recharge ' + am);
-  await dp.keyboard.press('KeyG'); await dp.waitForTimeout(200);
+  await dp.keyboard.press('KeyG');
+  await dp.waitForFunction(() => window.__RS.game.p.grenades === 2, null, { timeout: 20000 }).catch(() => {});
   const gr = await dp.evaluate(() => window.__RS.game.p.grenades);
   if (gr === 2) ok('PC : G = grenade'); else fail('PC grenade ' + gr);
-  await dp.keyboard.press('Escape'); await dp.waitForTimeout(200);
+  await dp.keyboard.press('Escape');
+  await dp.waitForFunction(() => window.__RS.state === 'paused', null, { timeout: 20000 }).catch(() => {});
   const ps = await dp.evaluate(() => window.__RS.state);
   if (ps === 'paused') ok('PC : Échap = pause'); else fail('PC pause ' + ps);
   const info = await dp.evaluate(() => { const i = window.__RS.renderer.info.render; return { calls: i.calls, tris: i.triangles }; });
