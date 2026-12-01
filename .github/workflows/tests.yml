@@ -19,7 +19,11 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Navigateur Playwright
+        timeout-minutes: 15
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+        env:
+          DEBIAN_FRONTEND: noninteractive
       - name: Serveur statique
         run: |
           npx --yes http-server public -p 8080 -c-1 -s &
