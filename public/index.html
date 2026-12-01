@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Robo Strike — Opération Ferraille</title>
+  <meta name="description" content="Rail shooter arcade à la première personne, jouable dans le navigateur.">
+  <meta name="theme-color" content="#05030f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Robo Strike">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="view"></canvas>
+
+    <!-- ============ HUD ============ -->
+    <div id="hud" class="hidden">
+      <div id="flash"></div>
+      <div id="cover-vignette"></div>
+      <div id="hud-top-left" class="hud-block">
+        <div class="hud-label">1UP</div>
+        <div id="hud-score" class="hud-score">0000000</div>
+        <div class="hud-hi">HI <span id="hud-hi">0000000</span></div>
+      </div>
+      <div id="hud-top-center">
+        <div id="hud-combo" class="hidden"><span id="hud-combo-n">0</span> COMBO <b id="hud-combo-x">x1</b></div>
+        <div id="hud-boss" class="hidden">
+          <div id="hud-boss-name">TITAN-90</div>
+          <div id="hud-boss-bar"><div id="hud-boss-fill"></div></div>
+          <div id="hud-boss-parts"></div>
+        </div>
+      </div>
+      <div id="hud-top-right" class="hud-block">
+        <div id="hud-lives"></div>
+        <button id="btn-pause" class="hud-pause" aria-label="Pause" data-ctl="pause">II</button>
+      </div>
+      <div id="hud-bottom">
+        <div id="hud-ammo"></div>
+        <div id="hud-reload" class="hidden">RECHARGER !</div>
+        <div id="hud-grenades"></div>
+      </div>
+      <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
+      <div id="hitmarker"></div>
+      <div id="banner"><div id="banner-main"></div><div id="banner-sub"></div></div>
+      <div id="cover-label">À COUVERT</div>
+      <div id="floaters"></div>
+      <div id="indicators"></div>
+      <div id="fps" class="hidden"></div>
+
+      <!-- Commandes tactiles -->
+      <div id="touch-controls" class="hidden">
+        <div class="tbtn" id="tb-cover" data-ctl="cover"><span>COUVERT</span></div>
+        <div class="tbtn" id="tb-fire" data-ctl="fire"><span>FEU</span></div>
+        <div class="tbtn" id="tb-ads" data-ctl="ads"><span>VISER</span></div>
+        <div class="tbtn" id="tb-reload" data-ctl="reload"><span>RECH.</span></div>
+        <div class="tbtn" id="tb-grenade" data-ctl="grenade"><span>GREN.</span><em id="tb-grenade-n">3</em></div>
+      </div>
+    </div>
+
+    <!-- ============ ÉCRANS ============ -->
+    <section id="screen-title" class="screen">
+      <div class="title-wrap">
+        <div class="logo">
+          <div class="logo-top">ROBO</div>
+          <div class="logo-main">STRIKE</div>
+          <div class="logo-sub">OPÉRATION FERRAILLE</div>
+        </div>
+        <div id="insert-coin" class="blink">INSERT COIN</div>
+        <div id="credits" class="hidden">CRÉDIT 1</div>
+        <div class="title-foot">TOUCHE L'ÉCRAN OU CLIQUE POUR INSÉRER UNE PIÈCE</div>
+        <div class="copyright">© 1995 ROBOCORP ARCADE — VERSION WEB</div>
+        <div id="install-hint" class="hidden">📲 Plein écran : touche <b>Partager</b> puis <b>Sur l'écran d'accueil</b></div>
+      </div>
+    </section>
+
+    <section id="screen-menu" class="screen hidden">
+      <div class="panel menu">
+        <div class="logo small"><div class="logo-main">ROBO STRIKE</div></div>
+        <button class="mbtn primary" data-act="play">▶ JOUER</button>
+        <button class="mbtn" data-act="settings">RÉGLAGES</button>
+        <button class="mbtn" data-act="scores">MEILLEURS SCORES</button>
+        <button class="mbtn" data-act="help">COMMENT JOUER</button>
+      </div>
+    </section>
+
+    <section id="screen-help" class="screen hidden">
+      <div class="panel wide scrollable">
+        <h2>COMMENT JOUER</h2>
+        <div class="help-grid">
+          <div>
+            <h3>📱 MOBILE (paysage)</h3>
+            <ul>
+              <li><b>Glisser</b> sur la moitié droite : viser</li>
+              <li><b>FEU</b> : tirer (maintenir = rafale, glisser dessus pour viser en même temps)</li>
+              <li><b>VISER</b> : zoom et précision</li>
+              <li><b>RECH.</b> : recharger — <b>GREN.</b> : grenade</li>
+              <li><b>COUVERT</b> (pouce gauche, maintenir) : se baisser</li>
+            </ul>
+          </div>
+          <div>
+            <h3>🖱️ PC</h3>
+            <ul>
+              <li><b>Souris</b> : viser — <b>Clic gauche</b> : tirer</li>
+              <li><b>Clic droit</b> : viser (zoom)</li>
+              <li><b>R</b> : recharger — <b>G</b> : grenade</li>
+              <li><b>Espace / Ctrl</b> : couvert — <b>Échap</b> : pause</li>
+            </ul>
+          </div>
+        </div>
+        <h3>RÈGLES</h3>
+        <ul>
+          <li>Un <b>cercle</b> se resserre autour d'un robot avant qu'il tire : abats-le avant, ou mets-toi à couvert !</li>
+          <li>À couvert : aucun dégât et rechargement automatique, mais impossible de tirer.</li>
+          <li>Ne tire pas sur les <b>otages</b> (androïdes jaunes) : tu perdrais une vie.</li>
+          <li>Vise les <b>points faibles</b> (têtes, noyaux lumineux), enchaîne les touches pour les <b>combos</b>.</li>
+          <li>Tire sur les bonus : ❤ vie, 💣 grenade, ★ points. Les barils rouges explosent !</li>
+        </ul>
+        <button class="mbtn" data-act="back">RETOUR</button>
+      </div>
+    </section>
+
+    <section id="screen-scores" class="screen hidden">
+      <div class="panel scrollable">
+        <h2>MEILLEURS SCORES</h2>
+        <table id="scores-table"></table>
+        <button class="mbtn" data-act="back">RETOUR</button>
+      </div>
+    </section>
+
+    <section id="screen-settings" class="screen hidden">
+      <div class="panel wide scrollable">
+        <h2>RÉGLAGES</h2>
+        <div id="settings-form"></div>
+        <div class="row-btns">
+          <button class="mbtn" data-act="layout">DISPOSITION DES BOUTONS</button>
+          <button class="mbtn" data-act="reset-settings">PAR DÉFAUT</button>
+        </div>
+        <button class="mbtn primary" data-act="back">RETOUR</button>
+      </div>
+    </section>
+
+    <section id="screen-pause" class="screen hidden">
+      <div class="panel menu">
+        <h2>PAUSE</h2>
+        <button class="mbtn primary" data-act="resume">▶ REPRENDRE</button>
+        <button class="mbtn" data-act="settings">RÉGLAGES</button>
+        <button class="mbtn danger" data-act="quit">ABANDONNER</button>
+      </div>
+    </section>
+
+    <section id="screen-continue" class="screen hidden">
+      <div class="continue-wrap">
+        <div class="go-title">GAME OVER</div>
+        <div class="cont-q">CONTINUER ?</div>
+        <div id="cont-count">9</div>
+        <div class="blink">TOUCHE POUR INSÉRER UNE PIÈCE</div>
+        <button class="mbtn small" data-act="giveup">NON MERCI</button>
+      </div>
+    </section>
+
+    <section id="screen-results" class="screen hidden">
+      <div class="panel wide scrollable results">
+        <h2 id="res-title">MISSION ACCOMPLIE</h2>
+        <div id="res-lines"></div>
+        <div id="res-total"></div>
+        <div id="res-rank"></div>
+        <div id="name-entry" class="hidden">
+          <div class="ne-title">NOUVEAU RECORD ! ENTRE TES INITIALES</div>
+          <div class="ne-letters"></div>
+          <button class="mbtn primary" data-act="save-name">VALIDER</button>
+        </div>
+        <div id="res-btns" class="row-btns">
+          <button class="mbtn primary" data-act="replay">REJOUER</button>
+          <button class="mbtn" data-act="menu">MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="layout-editor" class="screen hidden">
+      <div class="le-bar">
+        <span>Glisse les boutons. Touche-en un pour régler sa taille.</span>
+        <label>Taille <input id="le-size" type="range" min="0.6" max="1.8" step="0.05"></label>
+        <button class="mbtn small" data-act="le-reset">RÉINITIALISER</button>
+        <button class="mbtn small primary" data-act="le-done">TERMINÉ</button>
+      </div>
+    </section>
+
+    <div id="loading" class="screen"><div class="blink">CHARGEMENT...</div></div>
+    <div id="rotate"><div class="rot-phone">📱</div><div>Tourne ton téléphone</div><small>Ce jeu se joue en mode paysage</small></div>
+    <div id="error" class="hidden"></div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

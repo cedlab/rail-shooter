@@ -1,0 +1,35 @@
+name: Tests (émulation iPhone)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Serveur statique
+        run: |
+          npx --yes http-server public -p 8080 -c-1 -s &
+          npx --yes wait-on http://localhost:8080/ -t 30000
+      - name: Partie complète jouée par un bot (iPhone 13 paysage)
+        run: xvfb-run -a node tests/smoke.mjs
+        env:
+          BROWSER: ${{ matrix.browser }}
+          SPEED: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-${{ matrix.browser }}
+          path: test-results/

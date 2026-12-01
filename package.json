@@ -1,0 +1,15 @@
+{
+  "name": "robo-strike",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rail shooter arcade en Three.js (GitHub Pages, sans serveur)",
+  "type": "module",
+  "scripts": {
+    "serve": "npx --yes http-server public -p 8080 -c-1",
+    "test": "node tests/smoke.mjs",
+    "icons": "node tests/make-icons.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
