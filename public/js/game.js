@@ -290,10 +290,21 @@ export class Game {
     this.crossState = 'none';
     if (aimHit) this.crossState = aimHit.ent.isHostage ? 'hostage' : (aimHit.ent.isEnemy || aimHit.ent.isItem) ? 'enemy' : 'none';
 
+    // ---- tir au toucher (pistolet optique)
+    const taps = inp.taps;
+    const canShoot = canAct && !covered && p.reloadT < 0;
+    if (taps.length) {
+      if (canShoot) for (const t of taps) { this.tapShoot(t.x, t.y); p.fireCd = FIRE_INTERVAL; }
+    }
+    const hold = this.input.holdPoint;
+    if (hold && canShoot && p.fireCd <= 0) {
+      if (p.ammo > 0) { this.tapShoot(hold.x, hold.y); p.fireCd = FIRE_INTERVAL; }
+      else if (!p.emptyLatch) { p.emptyLatch = true; this.audio.play('empty'); if (S.get('autoReload')) this.startReload(); }
+    }
     // ---- tir
     const autoFire = S.get('autoFire') && this.crossState === 'enemy' && aimHit && !aimHit.ent.isItem;
     const wantFire = (this.input.fire || autoFire) && canAct;
-    if (!this.input.fire) p.emptyLatch = false;
+    if (!this.input.fire && !hold) p.emptyLatch = false;
     if (wantFire && !covered && p.reloadT < 0 && p.fireCd <= 0) {
       if (p.ammo > 0) { this.shoot(); p.fireCd = autoFire && !this.input.fire ? 0.16 : FIRE_INTERVAL; }
       else if (!p.emptyLatch) {
@@ -343,9 +354,9 @@ export class Game {
   }
 
   /** Cible visée (entités), en tenant compte du décor qui masque */
-  pickTarget(spreadX, spreadY) {
+  pickTarget(spreadX, spreadY, dir = null) {
     const cam = this.camera;
-    _v.set(spreadX, spreadY, -1).applyQuaternion(cam.quaternion).normalize();
+    if (dir) _v.copy(dir); else _v.set(spreadX, spreadY, -1).applyQuaternion(cam.quaternion).normalize();
     _ray.set(cam.position, _v);
     this.buildTargets();
     _rc.ray.copy(_ray); _rc.far = 250; _rc.near = 0;
@@ -356,6 +367,69 @@ export class Game {
     if (env && (!hit || env.distance < hit.distance)) return null;
     if (!hit) return null;
     return { ent: hit.object.userData.ent, part: hit.object.userData.part, point: hit.point, distance: hit.distance };
+  }
+
+  /** Direction (monde) passant par un point de l'écran (px) */
+  dirFromScreen(x, y, out = new THREE.Vector3()) {
+    const cam = this.camera;
+    out.set((x / this.app.width) * 2 - 1, -(y / this.app.height) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize();
+    return out;
+  }
+
+  /**
+   * Tir au toucher : vise exactement le point touché ; si rien n'est touché et que l'aide
+   * à la visée est active, « aimante » vers le point faible / le torse de l'ennemi le plus proche du doigt.
+   * Retourne { dir, hit } (hit = cible réellement touchée par ce rayon, ou null).
+   */
+  tapAim(x, y) {
+    const dir = this.dirFromScreen(x, y);
+    const exact = this.pickTarget(0, 0, dir);
+    if (exact) return { dir, hit: exact };
+    if (!this.settings.get('aimAssist')) return { dir, hit: null };
+    const R = 34 + 40 * this.settings.get('aimAssistStrength'); // rayon d'aimantation (px)
+    let best = null, bestD = R;
+    const consider = (pos, ent) => {
+      const sp = this.toScreen(pos); if (sp.behind) return;
+      const d = Math.hypot(sp.x - x, sp.y - y);
+      if (d < bestD) { bestD = d; best = sp; }
+      void ent;
+    };
+    for (const e of this.entities) {
+      if (!e.alive || e.removed || e.isHostage || e.isItem || !e.isEnemy) continue;
+      if (e.isBoss) {
+        if (e.state !== 'fight') continue;
+        for (const id of Object.keys(e.weak)) if (e.weak[id].alive && !(id === 'core' && e.phase < 2)) consider(e.weakPos(id, new THREE.Vector3()), e);
+        continue;
+      }
+      if (!e.isMissile && e.state !== 'active' && e.state !== 'enter') continue;
+      consider(e.chestPos.clone(), e);
+      const head = e.meshes && e.meshes.find((m) => m.userData.part === 'weak');
+      if (head) consider(head.getWorldPosition(new THREE.Vector3()), e);
+    }
+    if (!best) return { dir, hit: null };
+    const d2 = this.dirFromScreen(best.x, best.y);
+    const h2 = this.pickTarget(0, 0, d2);
+    if (h2 && !h2.ent.isHostage) return { dir: d2, hit: h2 };
+    return { dir, hit: null };
+  }
+
+  /** Vrai si toucher ce point viserait un ennemi (ou un bonus) — tir immédiat dès le contact */
+  tapTargetAt(x, y) {
+    if (!this.p || this.state !== 'combat') return false;
+    const r = this.tapAim(x, y);
+    return !!(r.hit && !r.hit.ent.isHostage);
+  }
+
+  /** Tir déclenché par un toucher à l'écran */
+  tapShoot(x, y) {
+    const p = this.p;
+    if (p.ammo <= 0) {
+      this.audio.play('empty'); if (this.settings.get('autoReload')) this.startReload();
+      return;
+    }
+    const r = this.tapAim(x, y);
+    this.shoot(r.dir.clone());
+    this.hud.tapMark(x, y, !!(r.hit && !r.hit.ent.isHostage));
   }
 
   buildTargets() {
@@ -372,16 +446,16 @@ export class Game {
     p.reloadT = 0; this.audio.play('reload');
   }
 
-  shoot() {
+  shoot(dir = null) {
     const p = this.p;
     p.ammo--; p.shots++;
     this.audio.play('shot');
     this.viewmodel.fire();
-    this.recoil += 0.012 * (1 - p.ads * 0.6);
-    // dispersion : faible en visée
-    const spread = lerp(0.012, 0.0015, p.ads);
+    this.recoil += (dir ? 0.004 : 0.012) * (1 - p.ads * 0.6);
+    // dispersion : faible en visée, nulle quand on tire en touchant l'écran
+    const spread = dir ? 0 : lerp(0.012, 0.0015, p.ads);
     const sx = (Math.random() - 0.5) * 2 * spread, sy = (Math.random() - 0.5) * 2 * spread;
-    const hit = this.pickTarget(sx, sy);
+    const hit = this.pickTarget(sx, sy, dir);
     const cam = this.camera;
     if (hit) { this.handleHit(hit); return; }
     // impact sur le décor

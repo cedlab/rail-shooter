@@ -7,12 +7,15 @@ export class Input {
     this.mouseDX = 0; this.mouseDY = 0;
     this.fire = false; this.ads = false; this.cover = false;
     this.reloadPressed = false; this.grenadePressed = false;
+    this.taps = [];            // tirs au toucher en attente (px écran)
+    this.holdPoint = null;     // doigt maintenu sur une cible : rafale à cet endroit
     this.touches = new Map();  // identifier -> { role, x, y }
     this.keysCover = new Set();
     this.mouseFire = false; this.mouseAds = false; this.touchAds = false;
     this.isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
     this.lastTouchTime = 0;
     this.locked = false;
+    this.fireEls = [...document.querySelectorAll('[data-ctl=fire]')];
     this.el = {
       fire: document.getElementById('tb-fire'), ads: document.getElementById('tb-ads'), cover: document.getElementById('tb-cover'),
       reload: document.getElementById('tb-reload'), grenade: document.getElementById('tb-grenade'),
@@ -64,7 +67,8 @@ export class Input {
   isTouchRecent() { return performance.now() - this.lastTouchTime < 1500; }
 
   releaseAll() {
-    this.touches.clear(); this.keysCover.clear();
+    this.touches.clear(); this.keysCover.clear(); this.taps.length = 0; this.holdPoint = null;
+    for (const el of this.fireEls || []) el.classList.remove('active');
     this.fire = false; this.mouseFire = false; this.mouseAds = false; this.cover = false;
     for (const el of Object.values(this.el)) el && el.classList.remove('active');
   }
@@ -84,7 +88,7 @@ export class Input {
       const btn = t.target.closest ? t.target.closest('[data-ctl]') : null;
       const ctl = btn ? btn.dataset.ctl : null;
       const rec = { role: 'none', x: t.clientX, y: t.clientY, aim: false };
-      if (ctl === 'fire') { rec.role = 'fire'; rec.aim = true; this.el.fire.classList.add('active'); }
+      if (ctl === 'fire') { rec.role = 'fire'; rec.aim = true; btn.classList.add('active'); rec.btn = btn; }
       else if (ctl === 'cover') { rec.role = 'cover'; this.el.cover.classList.add('active'); }
       else if (ctl === 'ads') {
         rec.role = 'ads'; rec.aim = true;
@@ -92,7 +96,16 @@ export class Input {
         this.el.ads.classList.add('active');
       } else if (ctl === 'reload') { rec.role = 'reload'; rec.aim = true; this.reloadPressed = true; this.el.reload.classList.add('active'); }
       else if (ctl === 'grenade') { rec.role = 'grenade'; rec.aim = true; this.grenadePressed = true; this.el.grenade.classList.add('active'); }
-      else if (t.clientX > window.innerWidth * 0.38) { rec.role = 'aim'; rec.aim = true; }
+      else {
+        // n'importe où ailleurs (pouce gauche ou droit) : glisser = viser
+        rec.t0 = performance.now(); rec.sx = t.clientX; rec.sy = t.clientY;
+        if (this.app.settings.get('tapFire')) {
+          // toucher pour tirer : tir immédiat si le doigt est sur un ennemi, sinon on attend
+          // de savoir si c'est un glissement (visée) ou un simple tapotement (tir à cet endroit)
+          if (this.app.game.tapTargetAt(t.clientX, t.clientY)) { rec.role = 'shoot'; this.taps.push({ x: t.clientX, y: t.clientY }); }
+          else rec.role = 'pending';
+        } else { rec.role = 'aim'; rec.aim = true; }
+      }
       this.touches.set(t.identifier, rec);
     }
     this.syncTouchState();
@@ -106,6 +119,7 @@ export class Input {
     if (!this.enabled) return;
     for (const t of e.changedTouches) {
       const rec = this.touches.get(t.identifier); if (!rec) continue;
+      if (rec.role === 'pending' && Math.hypot(t.clientX - rec.sx, t.clientY - rec.sy) > 10) { rec.role = 'aim'; rec.aim = true; }
       if (rec.aim) { this.aimDX += t.clientX - rec.x; this.aimDY += t.clientY - rec.y; }
       rec.x = t.clientX; rec.y = t.clientY;
     }
@@ -120,6 +134,7 @@ export class Input {
     for (const t of e.changedTouches) {
       const rec = this.touches.get(t.identifier); if (!rec) continue;
       this.touches.delete(t.identifier);
+      if (rec.role === 'pending' && performance.now() - rec.t0 < 400) this.taps.push({ x: t.clientX, y: t.clientY });
       if (rec.role === 'ads' && !this.app.settings.get('adsToggle')) this.touchAds = false;
     }
     if (!inUI || this.enabled) { if (e.cancelable && !inUI) e.preventDefault(); }
@@ -128,12 +143,14 @@ export class Input {
 
   syncTouchState() {
     let fire = false, cover = false, ads = false, rel = false, gre = false;
+    this.holdPoint = null;
     for (const r of this.touches.values()) {
+      if (r.role === 'shoot') this.holdPoint = r;
       if (r.role === 'fire') fire = true; if (r.role === 'cover') cover = true; if (r.role === 'ads') ads = true;
       if (r.role === 'reload') rel = true; if (r.role === 'grenade') gre = true;
     }
     this.touchFire = fire; this.touchCover = cover;
-    this.el.fire.classList.toggle('active', fire); this.el.cover.classList.toggle('active', cover);
+    for (const el of this.fireEls) el.classList.toggle('active', [...this.touches.values()].some((r) => r.btn === el)); this.el.cover.classList.toggle('active', cover);
     this.el.ads.classList.toggle('active', ads); this.el.reload.classList.toggle('active', rel); this.el.grenade.classList.toggle('active', gre);
     this.el.ads.classList.toggle('on', this.touchAds);
   }
@@ -172,7 +189,7 @@ export class Input {
     this.fire = !!(this.touchFire || this.mouseFire);
     this.cover = !!(this.touchCover || this.keysCover.size > 0);
     this.ads = !!(this.touchAds || this.mouseAds);
-    const r = { touchDX: this.aimDX, touchDY: this.aimDY, mouseDX: this.mouseDX, mouseDY: this.mouseDY, reload: this.reloadPressed, grenade: this.grenadePressed };
+    const r = { touchDX: this.aimDX, touchDY: this.aimDY, mouseDX: this.mouseDX, mouseDY: this.mouseDY, reload: this.reloadPressed, grenade: this.grenadePressed, taps: this.taps.splice(0) };
     this.aimDX = this.aimDY = this.mouseDX = this.mouseDY = 0;
     this.reloadPressed = this.grenadePressed = false;
     return r;

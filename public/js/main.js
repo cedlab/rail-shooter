@@ -176,7 +176,7 @@ class App {
   onSetting(k) {
     if (k === 'sfxVolume' || k === 'musicVolume') this.audio.setVolumes(this.settings.get('sfxVolume'), this.settings.get('musicVolume'));
     if (k === 'quality') this.resize();
-    if (k === 'buttonScale' || k === 'buttonOpacity' || k === 'layout' || k === 'touchControls') this.applyLayout();
+    if (k === 'buttonScale' || k === 'buttonOpacity' || k === 'layout' || k === 'touchControls' || k === 'leftFire') this.applyLayout();
   }
 
   get useTouchControls() {
@@ -199,7 +199,8 @@ class App {
       el.style.left = clamp(x, safe.l + size / 2, this.width - safe.r - size / 2) + 'px';
       el.style.top = clamp(y, safe.t + size / 2, this.height - safe.b - size / 2) + 'px';
       el.style.opacity = op;
-      el.style.fontSize = Math.max(10, Math.round(size * (k === 'fire' ? 0.17 : 0.18))) + 'px';
+      el.style.fontSize = Math.max(10, Math.round(size * (k === 'fire' || k === 'fire2' ? 0.17 : 0.18))) + 'px';
+      if (k === 'fire2') el.classList.toggle('hidden', !this.settings.get('leftFire'));
     }
     $('touch-controls').classList.toggle('hidden', !(this.useTouchControls || this.editingLayout));
   }
@@ -409,7 +410,7 @@ class LayoutEditor {
     if (!this.app.editingLayout) return;
     const b = e.target.closest && e.target.closest('.tbtn'); if (!b) return;
     e.preventDefault();
-    const k = b.dataset.ctl; this.select(k);
+    const k = b.id.replace('tb-', ''); this.select(k);
     this.drag = { k, id: e.pointerId };
   }
   move(e) {

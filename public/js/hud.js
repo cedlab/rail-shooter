@@ -22,6 +22,10 @@ export class Hud {
     this.indPool = [];
     for (let i = 0; i < 6; i++) { const d = document.createElement('div'); d.className = 'indicator'; d.style.display = 'none'; this.el.indicators.appendChild(d); this.indPool.push(d); }
     this.bannerTimer = null;
+    this.tapPool = [];
+    const tm = document.getElementById('tapmarks');
+    for (let i = 0; i < 6; i++) { const d = document.createElement('div'); d.className = 'tapmark'; tm.appendChild(d); this.tapPool.push(d); }
+    this.tapIdx = 0;
   }
 
   show(v) { this.root.classList.toggle('hidden', !v); }
@@ -63,6 +67,14 @@ export class Hud {
   hitmarker(weak) {
     const h = this.el.hitm; h.classList.remove('show'); h.classList.toggle('weak', !!weak);
     void h.offsetWidth; h.classList.add('show');
+  }
+  /** Repère à l'endroit touché (rouge si une cible est touchée) */
+  tapMark(x, y, hit) {
+    const d = this.tapPool[this.tapIdx]; this.tapIdx = (this.tapIdx + 1) % this.tapPool.length;
+    d.className = 'tapmark' + (hit ? ' hit' : '');
+    d.style.left = Math.round(x) + 'px'; d.style.top = Math.round(y) + 'px';
+    void d.offsetWidth; d.classList.add('go');
+    if (hit) this.hitmarker(false);
   }
   hurt() { const f = this.el.flash; f.classList.remove('hit'); void f.offsetWidth; f.classList.add('hit'); }
   combo(n, mult) {

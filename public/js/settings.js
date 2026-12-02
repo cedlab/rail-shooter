@@ -5,11 +5,12 @@ export const DEFAULT_LAYOUT = {
   // x, y : position du centre en fraction de la zone sûre ; s : échelle propre au bouton
   cover: { x: 0.09, y: 0.72, s: 1 },
   fire: { x: 0.88, y: 0.66, s: 1 },
+  fire2: { x: 0.1, y: 0.36, s: 1 },
   ads: { x: 0.745, y: 0.84, s: 1 },
   reload: { x: 0.735, y: 0.52, s: 1 },
   grenade: { x: 0.94, y: 0.31, s: 1 },
 };
-export const BASE_SIZE = { cover: 96, fire: 108, ads: 66, reload: 60, grenade: 60 };
+export const BASE_SIZE = { cover: 96, fire: 108, fire2: 84, ads: 66, reload: 60, grenade: 60 };
 
 export const DEFAULTS = {
   sensitivity: 1.0,     // visée tactile
@@ -17,6 +18,8 @@ export const DEFAULTS = {
   adsSensitivity: 0.6,  // multiplicateur en visée
   aimAssist: true,
   aimAssistStrength: 0.55,
+  tapFire: true,        // toucher l'écran = tirer à cet endroit
+  leftFire: true,       // second bouton FEU sous le pouce gauche
   autoFire: false,
   autoReload: true,
   invertY: false,
@@ -62,6 +65,8 @@ export const FIELDS = [
   { k: 'adsSensitivity', label: 'Sensibilité en mode VISER', type: 'range', min: 0.2, max: 1.2, step: 0.05 },
   { k: 'aimAssist', label: 'Aide à la visée', type: 'toggle' },
   { k: 'aimAssistStrength', label: "Force de l'aide à la visée", type: 'range', min: 0.1, max: 0.9, step: 0.05 },
+  { k: 'tapFire', label: 'Toucher l’écran pour tirer', type: 'toggle' },
+  { k: 'leftFire', label: 'Bouton FEU à gauche', type: 'toggle' },
   { k: 'autoFire', label: 'Tir automatique sur ennemi', type: 'toggle' },
   { k: 'autoReload', label: 'Rechargement auto (chargeur vide)', type: 'toggle' },
   { k: 'invertY', label: 'Inverser l’axe vertical', type: 'toggle' },

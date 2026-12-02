@@ -13,15 +13,16 @@ La caméra suit un parcours et s'arrête dans des zones de combat : entrepôt �
 
 | | Mobile (paysage) | PC |
 |---|---|---|
-| Viser | glisser sur la moitié droite (ou sur le bouton FEU) | souris (pointer lock) |
-| Tirer | bouton **FEU** (maintenir = rafale) | clic gauche |
+| Tirer à un endroit | **toucher le robot** (maintenir = rafale, aimantation vers la cible la plus proche) | — |
+| Viser | glisser n'importe où, pouce gauche ou droit (ou sur un bouton FEU) | souris (pointer lock) |
+| Tirer au viseur | boutons **FEU** à droite et à gauche (maintenir = rafale) | clic gauche |
 | Viser (zoom) | **VISER** | clic droit |
 | Recharger | **RECH.** | R |
 | Grenade (3/niveau) | **GREN.** | G |
 | Couvert | maintenir **COUVERT** (pouce gauche) | Espace / Ctrl |
 | Pause | ⏸ | Échap |
 
-Réglages : sensibilité, aide à la visée, tir auto, rechargement auto, inversion Y, taille/opacité/**position des boutons** (éditeur glisser-déposer), volumes, qualité.
+Réglages : toucher pour tirer, bouton FEU gauche, sensibilité, aide à la visée, tir auto, rechargement auto, inversion Y, taille/opacité/**position des boutons** (éditeur glisser-déposer), volumes, qualité.
 
 ### Règles
 Chargeur de 12 balles, 5 vies. Un cercle se resserre autour d'un robot avant qu'il tire : abats-le avant, ou mets-toi à couvert (aucun dégât, rechargement auto, mais pas de tir). Ne touche pas les otages. Score : points faibles, rapidité, combos, bonus de temps par zone, précision et vies restantes. Les meilleurs scores sont stockés en local (`localStorage`).

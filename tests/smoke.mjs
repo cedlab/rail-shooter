@@ -90,6 +90,30 @@ try {
   if (mt.shots > 0 && Math.abs(mt.dYaw) > 0.01 && !mt.after) ok(`multitouch viser+tirer (tirs=${mt.shots}, Δlacet=${mt.dYaw.toFixed(3)})`);
   else fail('multitouch : ' + JSON.stringify(mt));
 
+  // ---- toucher pour tirer : un tapotement sur un robot le détruit (tir à l'endroit touché)
+  await page.waitForFunction(() => window.__RS.game.entities.some((e) => e.alive && e.isEnemy && e.state === 'active'), null, { timeout: 60000 });
+  const tap = await R(async () => {
+    const g = window.__RS.game;
+    g.aimYaw = 0; g.aimPitch = 0; g.p.ammo = 12;
+    const e = g.entities.find((x) => x.alive && x.isEnemy && x.state === 'active');
+    const head = e.meshes.find((m) => m.userData.part === 'weak');
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)));
+    const sp = g.toScreen(head.getWorldPosition(head.position.clone()));
+    const canvas = document.getElementById('view');
+    const t = { identifier: 21, target: canvas, clientX: sp.x + 12, clientY: sp.y + 10 }; // un peu à côté : l'aide aimante
+    const send = (type, touches) => { const ev = new Event(type, { bubbles: true, cancelable: true }); Object.defineProperty(ev, 'touches', { value: touches }); Object.defineProperty(ev, 'changedTouches', { value: [t] }); canvas.dispatchEvent(ev); };
+    send('touchstart', [t]);
+    await new Promise((r) => setTimeout(r, 60));
+    send('touchend', []);
+    for (let i = 0; i < 40 && e.alive; i++) await new Promise((r) => setTimeout(r, 50));
+    return { killed: !e.alive, shots: 12 - g.p.ammo };
+  });
+  if (tap.killed) ok(`toucher pour tirer : robot détruit en ${tap.shots} tir(s)`); else fail('toucher pour tirer : ' + JSON.stringify(tap));
+
+  // ---- bouton FEU gauche présent
+  const left = await R(() => { const r = document.getElementById('tb-fire2').getBoundingClientRect(); return r.width > 0 && r.left < innerWidth / 2; });
+  if (left) ok('bouton FEU gauche visible'); else fail('bouton FEU gauche absent');
+
   // ---- couvert (pouce gauche)
   const cov = await R(async () => {
     const el = document.getElementById('tb-cover'); const r = el.getBoundingClientRect();
