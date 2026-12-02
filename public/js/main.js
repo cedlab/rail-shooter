@@ -427,9 +427,31 @@ class LayoutEditor {
 }
 
 // ---------------------------------------------------------------- démarrage
+function hasWebGL() {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
+}
 function fatal(e) {
-  const el = $('error'); el.classList.remove('hidden');
-  el.textContent = 'Erreur au démarrage :\n' + (e && e.stack || e) + '\n\nWebGL est-il activé sur ce navigateur ?';
+  const el = $('error'); el.classList.remove('hidden'); el.innerHTML = '';
+  const msg = document.createElement('div');
+  if (!hasWebGL()) {
+    msg.textContent = 'WebGL est indisponible dans ce navigateur, le jeu ne peut pas s’afficher.\n\n' +
+      'Chrome : Réglages → Système → activer « Utiliser l’accélération graphique si disponible », puis relancer Chrome.\n' +
+      'Pour vérifier : ouvrir chrome://gpu (la ligne « WebGL » doit indiquer « Hardware accelerated »).\n' +
+      'Safari : Réglages → Avancés → Fonctionnalités → vérifier que WebGL est activé.';
+  } else {
+    msg.textContent = 'Erreur au démarrage :\n' + (e && e.stack || e) +
+      '\n\nUne ancienne version du jeu est peut-être restée en cache : touche le bouton ci-dessous.';
+  }
+  const btn = document.createElement('button'); btn.className = 'mbtn primary'; btn.textContent = 'VIDER LE CACHE ET RECHARGER';
+  btn.style.marginTop = '16px';
+  btn.addEventListener('click', async () => {
+    try {
+      if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+      if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    } catch (err) { /* ignore */ }
+    location.reload();
+  });
+  el.append(msg, btn);
 }
 window.addEventListener('error', (e) => { window.__errors.push(String(e.message)); });
 window.addEventListener('unhandledrejection', (e) => { window.__errors.push(String(e.reason)); });
@@ -439,5 +461,11 @@ try {
 } catch (e) { console.error(e); fatal(e); }
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  const hadController = !!navigator.serviceWorker.controller;
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));
+  // nouvelle version installée : on recharge tant qu'on est sur l'écran titre / menu
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    const st = window.__RS && window.__RS.state;
+    if (hadController && (!st || st === 'title' || st === 'menu' || st === 'loading')) location.reload();
+  });
 }

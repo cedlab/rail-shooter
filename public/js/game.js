@@ -291,7 +291,7 @@ export class Game {
     if (aimHit) this.crossState = aimHit.ent.isHostage ? 'hostage' : (aimHit.ent.isEnemy || aimHit.ent.isItem) ? 'enemy' : 'none';
 
     // ---- tir au toucher (pistolet optique)
-    const taps = inp.taps;
+    const taps = inp.taps || [];
     const canShoot = canAct && !covered && p.reloadT < 0;
     if (taps.length) {
       if (canShoot) for (const t of taps) { this.tapShoot(t.x, t.y); p.fireCd = FIRE_INTERVAL; }

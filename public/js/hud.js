@@ -1,7 +1,12 @@
 // Interface de jeu (DOM) : score, vies, munitions, messages, textes flottants
 import { fmtScore } from './util.js';
 
-const $ = (id) => document.getElementById(id);
+// Récupère un élément ; s'il manque (ancienne page en cache), on le crée pour ne pas planter
+const $ = (id) => {
+  let el = document.getElementById(id);
+  if (!el) { el = document.createElement('div'); el.id = id; (document.getElementById('hud') || document.body).appendChild(el); }
+  return el;
+};
 
 export class Hud {
   constructor() {
@@ -23,7 +28,7 @@ export class Hud {
     for (let i = 0; i < 6; i++) { const d = document.createElement('div'); d.className = 'indicator'; d.style.display = 'none'; this.el.indicators.appendChild(d); this.indPool.push(d); }
     this.bannerTimer = null;
     this.tapPool = [];
-    const tm = document.getElementById('tapmarks');
+    const tm = $('tapmarks');
     for (let i = 0; i < 6; i++) { const d = document.createElement('div'); d.className = 'tapmark'; tm.appendChild(d); this.tapPool.push(d); }
     this.tapIdx = 0;
   }

@@ -73,11 +73,11 @@ try {
     const yaw0 = g.aimYaw, shots0 = g.p.shots;
     const t1 = mk(1, fx, fy, fireEl);
     send('touchstart', [t1], [t1], fireEl);
-    let t2 = mk(2, innerWidth * 0.6, innerHeight * 0.5, canvas);
+    let t2 = mk(2, innerWidth * 0.6, innerHeight * 0.12, canvas);
     send('touchstart', [t1, t2], [t2], canvas);
     for (let i = 1; i <= 8; i++) {
       await new Promise((r) => setTimeout(r, 40));
-      t2 = mk(2, innerWidth * 0.6 + i * 6, innerHeight * 0.5, canvas);
+      t2 = mk(2, innerWidth * 0.6 + i * 6, innerHeight * 0.12, canvas);
       send('touchmove', [t1, t2], [t2], canvas);
     }
     await new Promise((r) => setTimeout(r, 700));

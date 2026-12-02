@@ -41,12 +41,19 @@ export class Input {
     canvas.addEventListener('mousedown', (e) => this.onMouseDown(e));
     document.addEventListener('mouseup', (e) => this.onMouseUp(e));
     document.addEventListener('mousemove', (e) => {
-      if (!this.enabled || !this.locked) return;
-      this.mouseDX += e.movementX || 0; this.mouseDY += e.movementY || 0;
+      if (!this.enabled || this.isTouchRecent()) return;
+      // Sans verrouillage (refusé par le navigateur), la souris vise quand même.
+      // Chrome envoie parfois des déplacements aberrants (surtout juste après le verrouillage) : on les ignore.
+      if (this.locked && performance.now() - this.lockTime < 150) return;
+      const dx = e.movementX || 0, dy = e.movementY || 0;
+      if (Math.abs(dx) > 300 || Math.abs(dy) > 300) return;
+      this.mouseDX += dx; this.mouseDY += dy;
     });
+    document.addEventListener('pointerlockerror', () => { this.lockFailed = true; });
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
+      if (this.locked) this.lockTime = performance.now();
       if (was && !this.locked) { this.mouseFire = false; this.mouseAds = false; this.app.onPointerLockLost(); }
     });
     // -------- clavier
@@ -160,7 +167,8 @@ export class Input {
     if (this.isTouchRecent()) return;
     this.app.onUserGesture();
     if (!this.enabled) return;
-    if (!this.locked) { this.requestLock(); return; }
+    // on tente le verrouillage, mais le clic tire quand même (si le navigateur le refuse, on reste jouable)
+    if (!this.locked) this.requestLock();
     if (e.button === 0) this.mouseFire = true;
     if (e.button === 2) this.mouseAds = true;
   }
