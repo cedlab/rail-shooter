@@ -435,9 +435,10 @@ function fatal(e) {
   const msg = document.createElement('div');
   if (!hasWebGL()) {
     msg.textContent = 'WebGL est indisponible dans ce navigateur, le jeu ne peut pas s’afficher.\n\n' +
-      'Chrome : Réglages → Système → activer « Utiliser l’accélération graphique si disponible », puis relancer Chrome.\n' +
-      'Pour vérifier : ouvrir chrome://gpu (la ligne « WebGL » doit indiquer « Hardware accelerated »).\n' +
-      'Safari : Réglages → Avancés → Fonctionnalités → vérifier que WebGL est activé.';
+      '1. Quitter complètement Chrome (Cmd+Q) et le rouvrir : après un plantage graphique, Chrome coupe WebGL jusqu’au redémarrage.\n' +
+      '2. Chrome : Réglages → Système → activer « Utiliser l’accélération graphique si disponible », puis relancer.\n' +
+      '3. Vérifier chrome://gpu : si « WebGL » indique « Disabled » ou « Unavailable », ouvrir chrome://flags/#ignore-gpu-blocklist, choisir « Enabled », relancer.\n' +
+      '4. Ou essayer un autre navigateur (Safari, Firefox).';
   } else {
     msg.textContent = 'Erreur au démarrage :\n' + (e && e.stack || e) +
       '\n\nUne ancienne version du jeu est peut-être restée en cache : touche le bouton ci-dessous.';
