@@ -46,6 +46,12 @@ try {
   ok('INSERT COIN → menu');
   await page.screenshot({ path: OUT + '03-menu.png' });
   await page.tap('[data-act=play]');
+  // écran de choix de la mission
+  await page.waitForFunction(() => !document.getElementById('screen-levels').classList.contains('hidden'), null, { timeout: 15000 });
+  const nCards = await R(() => document.querySelectorAll('.level-card').length);
+  if (nCards >= 4) ok(`choix de la mission : ${nCards} niveaux proposés`); else fail('choix de la mission : ' + nCards + ' cartes');
+  await page.screenshot({ path: OUT + '03b-levels.png' });
+  await page.tap('.level-card[data-level="0"]');
   await page.waitForFunction(() => window.__RS.state === 'playing', null, { timeout: 15000 });
   const touchVisible = await R(() => !document.getElementById('touch-controls').classList.contains('hidden'));
   if (touchVisible) ok('commandes tactiles visibles'); else fail('commandes tactiles masquées');
@@ -214,7 +220,7 @@ try {
   dp.on('pageerror', (e) => errors.push('pageerror(pc): ' + e.message));
   await dp.goto(BASE); await dp.waitForFunction(() => window.__RS && window.__RS.state === 'title');
   await dp.click('#screen-title'); await dp.waitForFunction(() => window.__RS.state === 'menu');
-  await dp.click('[data-act=play]'); await dp.waitForFunction(() => window.__RS.state === 'playing');
+  await dp.click('[data-act=play]'); await dp.click('.level-card[data-level="0"]'); await dp.waitForFunction(() => window.__RS.state === 'playing');
   const touchHidden = await dp.evaluate(() => document.getElementById('touch-controls').classList.contains('hidden'));
   if (touchHidden) ok('PC : pas de boutons tactiles'); else fail('PC : boutons tactiles affichés');
   await dp.evaluate(() => { window.__RS.timeScale = 3; });

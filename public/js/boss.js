@@ -27,6 +27,9 @@ export class Boss {
       flash: new THREE.MeshBasicMaterial({ color: 0xffffff }),
       flame: new THREE.MeshBasicMaterial({ color: 0x40c0ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }),
     };
+    // palette personnalisable par niveau
+    const pal = def.palette || {};
+    for (const [k, v] of Object.entries(pal)) if (this.mats[k]) this.mats[k].color.set(v);
     const g = new THREE.Group(); this.group = g;
     const body = new THREE.Group(); g.add(body); this.body = body;
     this.meshes = [];

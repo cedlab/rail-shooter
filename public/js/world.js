@@ -33,6 +33,11 @@ export function createMaterials() {
     neonPink: new THREE.MeshBasicMaterial({ color: 0xff2bd6 }),
     neonCyan: new THREE.MeshBasicMaterial({ color: 0x29f0ff }),
     neonYellow: new THREE.MeshBasicMaterial({ color: 0xffe23a }),
+    neonGreen: new THREE.MeshBasicMaterial({ color: 0x40ff70 }),
+    water: lambert({ color: 0x0b2a48 }),
+    lava: new THREE.MeshBasicMaterial({ color: 0xff5a10 }),
+    glass: new THREE.MeshBasicMaterial({ color: 0x6fdcff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),
+    screen: new THREE.MeshBasicMaterial({ color: 0x29f0ff }),
     redLight: new THREE.MeshBasicMaterial({ color: 0xff2020 }),
     pool: new THREE.MeshBasicMaterial({ map: t.glow(), color: 0xffe7a0, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }),
     poolPink: new THREE.MeshBasicMaterial({ map: t.glow(), color: 0xff3bd6, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }),
@@ -40,7 +45,7 @@ export function createMaterials() {
   };
 }
 
-const NO_COLLIDE = new Set(['pool', 'poolPink', 'poolCyan', 'neonPink', 'neonCyan', 'neonYellow', 'lamp', 'redLight']);
+const NO_COLLIDE = new Set(['pool', 'poolPink', 'poolCyan', 'neonPink', 'neonCyan', 'neonYellow', 'neonGreen', 'lamp', 'redLight', 'glass']);
 const _ray = new THREE.Vector3(), _rc = new THREE.Raycaster();
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
 
@@ -95,7 +100,7 @@ export class World {
     for (const [matKey, geos] of this.batches) {
       const geo = mergeGeometries(geos);
       geos.forEach((g) => g.dispose());
-      const mesh = new THREE.Mesh(geo, this.mats[matKey]);
+      const mesh = new THREE.Mesh(geo, this.mat(matKey));
       mesh.name = 'env:' + matKey;
       mesh.matrixAutoUpdate = false; mesh.updateMatrix();
       this.root.add(mesh);
@@ -133,7 +138,19 @@ export class World {
     return hit;
   }
 
+  /** Matériau par clé ; « #rrggbb » = couleur unie, « rib#rrggbb » = tôle ondulée teintée */
+  mat(key) {
+    if (!this.mats[key]) {
+      if (key.startsWith('rib#')) this.mats[key] = lambert({ map: textures.metalWall(), color: new THREE.Color(key.slice(3)) });
+      else if (key.startsWith('#')) this.mats[key] = lambert({ color: new THREE.Color(key) });
+      else { console.warn('Matériau inconnu', key); this.mats[key] = this.mats.steel; }
+    }
+    return this.mats[key];
+  }
+
   update(dt, time) {
+    // la lave « respire »
+    this.mats.lava.color.setRGB(1, 0.3 + Math.sin(time * 2.1) * 0.08, 0.05);
     for (const d of Object.values(this.doors)) d.update(dt);
     for (const a of this.animated) a(dt, time);
   }
@@ -251,15 +268,15 @@ export class World {
     if (alongX) {
       this.box('dark', fw, h, fd, x - w / 2 - fw / 2, y + h / 2, z); this.box('dark', fw, h, fd, x + w / 2 + fw / 2, y + h / 2, z);
       this.box('dark', w + fw * 2, fw, fd, x, y + h + fw / 2, z);
-      this.box('black', w, h, 0.05, x, y + h / 2, z + (o.back || -0.3));
+      if (o.back !== false) this.box('black', w, h, 0.05, x, y + h / 2, z + (o.back || -0.3));
     } else {
       this.box('dark', fd, h, fw, x, y + h / 2, z - w / 2 - fw / 2); this.box('dark', fd, h, fw, x, y + h / 2, z + w / 2 + fw / 2);
       this.box('dark', fd, fw, w + fw * 2, x, y + h + fw / 2, z);
-      this.box('black', 0.05, h, w, x + (o.back || -0.3), y + h / 2, z);
+      if (o.back !== false) this.box('black', 0.05, h, w, x + (o.back || -0.3), y + h / 2, z);
     }
     // lampe au-dessus
     this.box(o.light === 'cyan' ? 'neonCyan' : 'redLight', alongX ? 0.5 : 0.2, 0.12, alongX ? 0.2 : 0.5, x + (alongX ? 0 : (o.lightOff || 0.25)), y + h + 0.35, z + (alongX ? (o.lightOff || 0.25) : 0));
-    const panel = new THREE.Mesh(alongX ? boxGeo(w, h, 0.12) : boxGeo(0.12, h, w), this.mats[o.mat || 'steel']);
+    const panel = new THREE.Mesh(alongX ? boxGeo(w, h, 0.12) : boxGeo(0.12, h, w), this.mat(o.mat || 'steel'));
     panel.position.set(x, y + h / 2, z);
     this.root.add(panel); this.colliders.push(panel);
     const door = {
@@ -367,6 +384,14 @@ export class World {
   /** Balcon (plateforme + garde-corps) contre une façade */
   b_balcony(o) {
     const [x, y, z] = o.pos; const w = o.w || 2.6, d = o.d || 1.3; const s = (o.facing || '+x')[0] === '+' ? 1 : -1;
+    if ((o.facing || '+x')[1] === 'z') { // façade orientée vers ±Z
+      const zo = z + s * d;
+      this.block('grate', [x - w / 2, x + w / 2], [y - 0.12, y], [Math.min(z, zo), Math.max(z, zo)], 1);
+      this.b_railing({ from: [x - w / 2, y, zo], to: [x + w / 2, y, zo], mat: 'dark' });
+      this.b_railing({ from: [x - w / 2, y, z], to: [x - w / 2, y, zo], mat: 'dark' });
+      this.b_railing({ from: [x + w / 2, y, z], to: [x + w / 2, y, zo], mat: 'dark' });
+      return;
+    }
     const xo = x + s * d;
     this.block('grate', [Math.min(x, xo), Math.max(x, xo)], [y - 0.12, y], [z - w / 2, z + w / 2], 1);
     this.b_railing({ from: [xo, y, z - w / 2], to: [xo, y, z + w / 2], mat: 'dark' });
@@ -482,8 +507,39 @@ export class World {
   }
 
   /** Ciel nocturne + étoiles + lune */
+  /** Cylindre plein : { pos (base), r, h, mat, rTop, seg } */
+  b_cyl(o) {
+    const [x, y, z] = o.pos; const h = o.h || 1;
+    this.cyl(o.mat || 'steel', o.rTop ?? o.r ?? 0.5, o.r ?? 0.5, h, x, y + h / 2, z, o.seg || 16);
+  }
+
+  /** Conteneur maritime 6 × 2,6 × 2,4 m. rotY 0 : long côté selon X, 90 : selon Z */
+  b_container(o) {
+    const [x, y, z] = o.pos; const r = (o.rotY || 0) * Math.PI / 180;
+    const along = Math.abs(Math.sin(r)) > 0.5;
+    const L = 6.1, H = 2.6, W = 2.44;
+    const sx = along ? W : L, sz = along ? L : W;
+    this.block('rib' + (o.color || '#b03a2e'), [x - sx / 2, x + sx / 2], [y, y + H], [z - sz / 2, z + sz / 2], 2.6);
+    this.block('dark', [x - sx / 2 - 0.03, x + sx / 2 + 0.03], [y + H - 0.12, y + H + 0.02], [z - sz / 2 - 0.03, z + sz / 2 + 0.03], 0);
+    this.block('dark', [x - sx / 2 - 0.03, x + sx / 2 + 0.03], [y, y + 0.12], [z - sz / 2 - 0.03, z + sz / 2 + 0.03], 0);
+  }
+
+  /** Presse hydraulique animée (décor) */
+  b_press(o) {
+    const [x, y, z] = o.pos; const h = o.h || 7, w = o.w || 3;
+    for (const s of [-1, 1]) this.box('yellow', 0.5, h, 0.5, x + s * w / 2, y + h / 2, z);
+    this.box('dark', w + 1, 1.2, 1.6, x, y + h + 0.6, z);
+    this.box('hazard', w + 0.6, 0.6, 1.8, x, y + 0.3, z, 0, 0.6);
+    const ram = new THREE.Mesh(boxGeo(w - 0.6, 1.6, 1.3), this.mats.steel);
+    this.root.add(ram);
+    const ph = o.phase || 0, top = y + h - 1, bot = y + 1.5;
+    this.animated.push((dt, t) => {
+      const k = Math.max(0, Math.sin(t * 1.6 + ph)); ram.position.set(x, top - (top - bot) * Math.pow(k, 4), z);
+    });
+  }
+
   b_sky(o) {
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(450, 24, 16), new THREE.MeshBasicMaterial({ map: textures.sky(), side: THREE.BackSide, fog: false, depthWrite: false }));
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(450, 24, 16), new THREE.MeshBasicMaterial({ map: textures.sky(o.stops), side: THREE.BackSide, fog: false, depthWrite: false }));
     sky.renderOrder = -10; sky.position.set(0, 0, o.cz || -100); this.root.add(sky); this.sky = sky;
     const rnd = mulberry32(42); const n = 500; const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
@@ -491,8 +547,9 @@ export class World {
       pos[i * 3] = Math.cos(th) * Math.cos(ph) * 400; pos[i * 3 + 1] = Math.sin(ph) * 400; pos[i * 3 + 2] = Math.sin(th) * Math.cos(ph) * 400 + (o.cz || -100);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false, depthWrite: false }));
+    const stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false, depthWrite: false, transparent: true, opacity: o.stars ?? 1 }));
     stars.renderOrder = -9; this.root.add(stars);
+    if (o.moon === false) return;
     const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: textures.glow(), color: 0xffe9d0, fog: false, depthWrite: false }));
     moon.position.set(-120, 140, -380); moon.scale.set(60, 60, 1); moon.renderOrder = -8; this.root.add(moon);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(9, 24), new THREE.MeshBasicMaterial({ color: 0xfff4e0, fog: false }));

@@ -23,7 +23,7 @@
 //    open   : portes ouvertes au début du déplacement / du combat
 //    waves  : vagues successives (la suivante démarre quand la précédente
 //             est éliminée). Chaque apparition :
-//       { t, type: grunt|heavy|drone|hostage, pos, entry, from, door,
+//       { t, type: grunt|heavy|sniper|drone|hostage, pos, entry, from, door,
 //         delay (délai avant tir), strafe, path (otages), speed }
 //       entry : popup (surgit derrière un abri), step (pas de côté),
 //               walk (marche, ouvre `door`), drop (saute d'en haut),
@@ -41,6 +41,8 @@ export default {
   id: 'level1',
   name: 'OPÉRATION FERRAILLE',
   subtitle: 'MISSION 1',
+  color: '#29f0ff', stars: 1,
+  description: 'Entrepôt, ruelle et toit : nettoie le quartier des robots rebelles.',
   difficulty: 1.0,
   fog: { color: 0x120a24, near: 30, far: 190 },
   light: { sky: 0x8a96ff, ground: 0x402830, hemi: 2.4, sun: 0xffd6a8, sunI: 1.6, sunDir: [0.4, 1, 0.6] },
@@ -269,7 +271,7 @@ export default {
     {
       name: 'TOIT', via: [[0, 1.6, -122], [0, 1.6, -131], [0, 1.6, -137], [0, 7.6, -137.4], [0, 13.6, -137.8], [0, 13.6, -142]],
       pos: [0, 13.6, -148], look: [0, 13.2, -166], moveTime: 9, cone: [44, 28], par: 22, floor: 12, lookAhead: 'level',
-      items: [{ type: 'bonus', pos: [-14, 15.4, -160] }],
+      items: [{ type: 'bonus', pos: [-11, 15.4, -162] }],
       waves: [
         { spawns: [
           { t: 0.4, type: 'grunt', entry: 'popup', pos: [-5, 12, -159.5] },

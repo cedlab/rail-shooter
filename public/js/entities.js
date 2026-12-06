@@ -8,6 +8,7 @@ const L = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
 const B = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
 export const MAT = {
   gruntBody: L(0x6c7f9c), gruntDark: L(0x2b3240), gruntAccent: L(0xff7a1a), visor: B(0xff3020),
+  sniperBody: L(0x30343f), sniperDark: L(0x15171c), sniperAccent: B(0x40ff70), sniperVisor: B(0x40ff70),
   heavyBody: L(0xa8323a), heavyDark: L(0x31222a), core: B(0x40e8ff),
   droneBody: L(0x404a5a), droneRing: L(0xffc21a), eye: B(0xff2040),
   hostBody: L(0xe8ecf2), hostVest: L(0xffd21a), hostFace: B(0x44ffcc), hostDark: L(0x4a5060),
@@ -40,12 +41,17 @@ export const TYPES = {
   grunt: { hp: 1, delay: 2.8, points: 100, size: 1, radius: 0.5, chest: 1.3 },
   heavy: { hp: 6, delay: 3.2, points: 300, size: 1.3, radius: 0.75, chest: 1.65 },
   drone: { hp: 1, delay: 2.6, points: 150, size: 1, radius: 0.5, chest: 0 },
+  // tireur d'élite : noir et vert, se met en position loin et tire plus vite
+  sniper: { hp: 1, delay: 2.2, points: 200, size: 1, radius: 0.5, chest: 1.3 },
 };
 
 function buildRobot(kind) {
   const g = new THREE.Group();
   const heavy = kind === 'heavy';
-  const body = heavy ? MAT.heavyBody : MAT.gruntBody, dark = heavy ? MAT.heavyDark : MAT.gruntDark;
+  const sniper = kind === 'sniper';
+  const body = heavy ? MAT.heavyBody : sniper ? MAT.sniperBody : MAT.gruntBody;
+  const dark = heavy ? MAT.heavyDark : sniper ? MAT.sniperDark : MAT.gruntDark;
+  const accent = sniper ? MAT.sniperAccent : MAT.gruntAccent, visor = sniper ? MAT.sniperVisor : MAT.visor;
   const meshes = [];
   const add = (...a) => { const m = part(...a); meshes.push(m); return m; };
   const rig = { root: g };
@@ -66,14 +72,14 @@ function buildRobot(kind) {
     add(torso, G.box, MAT.gruntAccent, 0.4, 0.06, 0.05, 0, 0.18, 0.28);
   } else {
     add(torso, G.box, body, 0.62, 0.6, 0.38, 0, 0.32, 0);
-    add(torso, G.box, MAT.gruntAccent, 0.5, 0.07, 0.03, 0, 0.42, 0.2);
+    add(torso, G.box, accent, 0.5, 0.07, 0.03, 0, 0.42, 0.2);
     add(torso, G.box, dark, 0.7, 0.14, 0.42, 0, 0.6, 0);
   }
   // tête
   const head = new THREE.Group(); head.position.set(0, heavy ? 0.98 : 0.8, 0); torso.add(head); rig.head = head;
   const hs = heavy ? 0.85 : 1;
   add(head, G.box, body, 0.36 * hs, 0.32 * hs, 0.34 * hs, 0, 0.12, 0, heavy ? 'body' : 'weak');
-  add(head, G.box, MAT.visor, 0.3 * hs, 0.08, 0.04, 0, 0.14, 0.17 * hs, heavy ? 'body' : 'weak');
+  add(head, G.box, visor, 0.3 * hs, 0.08, 0.04, 0, 0.14, 0.17 * hs, heavy ? 'body' : 'weak');
   add(head, G.box, dark, 0.03, 0.22, 0.03, 0.12, 0.38, 0, heavy ? 'body' : 'weak');
   // bras (pivots aux épaules)
   const sw = heavy ? 0.62 : 0.42;
@@ -84,6 +90,7 @@ function buildRobot(kind) {
     if (s > 0) {
       // l'arme prolonge l'avant-bras (axe -Y local), elle pointe vers l'avant quand le bras se lève
       add(sh, G.box, MAT.gun, 0.13, heavy ? 0.62 : 0.42, 0.17, 0, heavy ? -0.78 : -0.68, 0.06);
+      if (sniper) add(sh, G.box, MAT.gun, 0.06, 0.5, 0.06, 0, -1.1, 0.06); // long canon
       if (heavy) add(sh, G.cyl, MAT.gun, 0.07, 0.35, 0.07, 0, -1.2, 0.06);
       const tip = new THREE.Object3D(); tip.position.set(0, heavy ? -1.4 : -0.92, 0.06); sh.add(tip); rig.muzzle = tip;
       rig.armR = sh;
@@ -496,7 +503,7 @@ export class Grenade {
 
 export function createPrewarmSet(game) {
   // instancie un exemplaire de chaque modèle pour compiler les shaders à l'avance
-  const set = [buildRobot('grunt'), buildRobot('heavy'), buildDrone(), buildHostage()];
+  const set = [buildRobot('grunt'), buildRobot('heavy'), buildRobot('sniper'), buildDrone(), buildHostage()];
   return set.map((b) => b.group);
 }
 void DEG;

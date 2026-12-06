@@ -150,10 +150,12 @@ export const textures = {
     g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
     return toTex(c, false);
   }),
-  sky: () => memo('sky', () => {
+  /** Dégradé du ciel : stops = [[position 0..1 (0 = zénith), couleur], ...] */
+  sky: (stops) => memo('sky' + JSON.stringify(stops || ''), () => {
     const [c, g] = canvas(8, 256);
     const gr = g.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, '#05021a'); gr.addColorStop(.45, '#1a0b3d'); gr.addColorStop(.62, '#5a1a6a'); gr.addColorStop(.72, '#c2407a'); gr.addColorStop(.8, '#1a0a2a'); gr.addColorStop(1, '#05030c');
+    const def = [[0, '#05021a'], [.45, '#1a0b3d'], [.62, '#5a1a6a'], [.72, '#c2407a'], [.8, '#1a0a2a'], [1, '#05030c']];
+    for (const [p, col] of (stops || def)) gr.addColorStop(p, col);
     g.fillStyle = gr; g.fillRect(0, 0, 8, 256);
     const t = toTex(c, false); return t;
   }),

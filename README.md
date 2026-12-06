@@ -2,7 +2,16 @@
 
 Rail shooter arcade à la première personne, esprit *Virtua Cop / Time Crisis*, en **Three.js**, 100 % statique (aucun serveur), pensé d'abord pour **iPhone en paysage** et jouable sur PC.
 
-La caméra suit un parcours et s'arrête dans des zones de combat : entrepôt → ruelle → toit, puis le boss **TITAN-90** (canons, lance-missiles, noyau).
+La caméra suit un parcours et s'arrête dans des zones de combat. **4 missions**, au choix depuis le menu :
+
+| # | Mission | Décor | Boss |
+|---|---|---|---|
+| 1 | Opération Ferraille | entrepôt → ruelle → toit | TITAN-90 |
+| 2 | Cargaison fantôme | docks de nuit : conteneurs, grues, cargo, terminal | LÉVIATHAN-7 (surgit de l'eau) |
+| 3 | Chaîne de montage | usine : tapis roulants, fonderie, presses | FORGE-01 (surgit de la lave) |
+| 4 | Assaut final | sommet de la tour Robocorp à l'aube | OMEGA-99 |
+
+Chaque boss a plusieurs points faibles (deux canons, un lance-missiles, puis le noyau). Ennemis : robots, robots lourds, tireurs d'élite (verts, tirent plus vite), drones ; otages à épargner.
 
 ## Jouer
 
@@ -41,17 +50,20 @@ public/                 ← site publié tel quel sur GitHub Pages
   js/world.js           kit de décor (caisses, portes, rayonnages, toits…)
   js/entities.js        robots, drones, otages, bonus, barils, missiles
   js/boss.js            TITAN-90 et ses points faibles
-  js/levels/level1.js   ★ DONNÉES du niveau (décor + parcours + vagues)
+  js/levels/level*.js   ★ DONNÉES des niveaux (décor + parcours + vagues + boss)
   js/audio.js           sons et musiques synthétisés (Web Audio API)
   vendor/               three.js r187 (MIT), embarqué
-tests/smoke.mjs         test de bout en bout Playwright (bot qui finit le niveau)
+tests/validate-levels.mjs  vérification statique des niveaux (sans navigateur)
+tests/smoke.mjs         test de bout en bout Playwright (interface + niveau 1 joué par un bot)
+tests/levels.mjs        les 4 niveaux joués par le bot
 ```
 
 ### Ajouter un niveau
-1. Copier `public/js/levels/level1.js` (le format est documenté en tête du fichier).
+1. Copier un fichier de `public/js/levels/` (le format est documenté en tête de `level1.js` ; `level2.js` à `level4.js` montrent comment générer du décor avec de petites fonctions).
 2. Décrire le décor (`scenery`) avec les pièces du kit et les `zones` : trajet de la caméra (`via`, `pos`, `look`), cône de visée, vagues d'ennemis (`popup`, `step`, `walk`, `drop`, `fly`), otages, bonus, boss.
 3. L'ajouter dans `public/js/levels/index.js`.
-4. Si vous ajoutez des fichiers, les lister dans `public/sw.js` et incrémenter `CACHE`.
+4. Lancer `npm run validate` : vérifie que chaque ennemi, bonus et boss est atteignable dans le cône de visée de sa zone.
+5. Lister le nouveau fichier dans `public/sw.js` et incrémenter `CACHE`.
 
 ## Tests
 

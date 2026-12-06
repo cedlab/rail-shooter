@@ -95,6 +95,14 @@
       </div>
     </section>
 
+    <section id="screen-levels" class="screen hidden">
+      <div class="panel wide levels-panel">
+        <h2>CHOIX DE LA MISSION</h2>
+        <div id="level-list"></div>
+        <button class="mbtn" data-act="back">RETOUR</button>
+      </div>
+    </section>
+
     <section id="screen-help" class="screen hidden">
       <div class="panel wide scrollable">
         <h2>COMMENT JOUER</h2>
@@ -135,6 +143,7 @@
     <section id="screen-scores" class="screen hidden">
       <div class="panel scrollable">
         <h2>MEILLEURS SCORES</h2>
+        <div class="score-nav"><button class="mbtn small" data-act="scores-prev">◀</button><span id="scores-level"></span><button class="mbtn small" data-act="scores-next">▶</button></div>
         <table id="scores-table"></table>
         <button class="mbtn" data-act="back">RETOUR</button>
       </div>
@@ -183,7 +192,8 @@
           <button class="mbtn primary" data-act="save-name">VALIDER</button>
         </div>
         <div id="res-btns" class="row-btns">
-          <button class="mbtn primary" data-act="replay">REJOUER</button>
+          <button class="mbtn primary" data-act="next" id="btn-next">MISSION SUIVANTE ▶</button>
+          <button class="mbtn" data-act="replay">REJOUER</button>
           <button class="mbtn" data-act="menu">MENU</button>
         </div>
       </div>

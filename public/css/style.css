@@ -225,6 +225,27 @@ button { font-family: inherit; touch-action: manipulation; }
 .row-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .row-btns .mbtn { min-width: 160px; margin: 6px 0 0; }
 
+/* Choix de la mission */
+.levels-panel { width: min(96vw, 900px); }
+#level-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 6px; }
+.level-card {
+  position: relative; text-align: left; padding: 10px 10px 8px; border-radius: 10px; cursor: pointer; color: #fff;
+  border: 2px solid var(--c, #29f0ff); background: linear-gradient(170deg, color-mix(in srgb, var(--c, #29f0ff) 35%, #0a0c20), #0a0a18 70%);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--c, #29f0ff) 45%, transparent); font-family: inherit; min-height: 150px;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.level-card:active { transform: scale(.97); }
+.level-card .lc-num { font-weight: 900; font-style: italic; font-size: 13px; letter-spacing: 2px; color: var(--c, #29f0ff); }
+.level-card .lc-name { font-weight: 900; font-style: italic; font-size: 17px; line-height: 1.05; text-shadow: 2px 2px 0 #000; }
+.level-card .lc-desc { font-family: system-ui, -apple-system, sans-serif; font-size: 11px; color: #c8d0e0; line-height: 1.3; flex: 1; }
+.level-card .lc-boss { font-size: 11px; font-weight: 800; color: #ff7080; letter-spacing: 1px; }
+.level-card .lc-best { font-family: var(--mono); font-size: 12px; font-weight: 900; color: var(--yellow); }
+.level-card .lc-stars { position: absolute; right: 8px; top: 6px; font-size: 12px; color: var(--yellow); letter-spacing: -1px; }
+@media (max-width: 700px) { #level-list { grid-template-columns: repeat(2, 1fr); } .level-card { min-height: 0; } }
+@media (max-height: 430px) { .level-card { min-height: 0; padding: 7px 8px; } .level-card .lc-name { font-size: 15px; } .level-card .lc-desc { font-size: 10px; } }
+.score-nav { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px; font-weight: 900; color: var(--neon); letter-spacing: 1px; }
+.score-nav .mbtn.small { margin: 0; }
+
 #settings-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; text-align: left; font-family: system-ui, -apple-system, sans-serif; font-size: 13px; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #fff2; }
 .set-row label { flex: 1; }

@@ -8,10 +8,12 @@ const DEFAULT_SCORES = [
   { name: 'GIG', score: 8000 }, { name: 'BIT', score: 5000 }, { name: 'RAM', score: 3000 }, { name: 'ACE', score: 1000 },
 ];
 
+/** Tableau des records d'un niveau (le niveau 1 garde la clé d'origine) */
 export class Scores {
-  constructor() {
+  constructor(levelId = 'level1') {
+    this.key = levelId === 'level1' ? KEY : 'robostrike.scores.' + levelId;
     this.list = DEFAULT_SCORES.map((s) => ({ ...s }));
-    try { const raw = localStorage.getItem(KEY); if (raw) { const l = JSON.parse(raw); if (Array.isArray(l) && l.length) this.list = l; } } catch (e) { /* ignore */ }
+    try { const raw = localStorage.getItem(this.key); if (raw) { const l = JSON.parse(raw); if (Array.isArray(l) && l.length) this.list = l; } } catch (e) { /* ignore */ }
     this.sort();
   }
   sort() { this.list.sort((a, b) => b.score - a.score); this.list = this.list.slice(0, 10); }
@@ -20,7 +22,7 @@ export class Scores {
   add(entry) {
     const e = { ...entry, date: new Date().toISOString().slice(0, 10) };
     this.list.push(e); this.sort();
-    try { localStorage.setItem(KEY, JSON.stringify(this.list)); localStorage.setItem(NAME_KEY, entry.name); } catch (err) { /* ignore */ }
+    try { localStorage.setItem(this.key, JSON.stringify(this.list)); localStorage.setItem(NAME_KEY, entry.name); } catch (err) { /* ignore */ }
     return this.list.indexOf(e);
   }
   lastName() { try { return localStorage.getItem(NAME_KEY) || 'AAA'; } catch (e) { return 'AAA'; } }

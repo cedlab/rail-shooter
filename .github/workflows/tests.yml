@@ -8,7 +8,7 @@ on:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+      - name: Validation des fichiers de niveaux
+        run: node tests/validate-levels.mjs
       - name: Navigateur Playwright
         timeout-minutes: 15
         run: npx playwright install --with-deps ${{ matrix.browser }}
@@ -33,6 +35,12 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
           SPEED: 3
+      - name: Les 4 niveaux joués par le bot
+        run: xvfb-run -a node tests/levels.mjs
+        env:
+          BROWSER: ${{ matrix.browser }}
+          SPEED: 3
+          SHOTS: test-results/levels/
       - uses: actions/upload-artifact@v4
         if: always()
         with:

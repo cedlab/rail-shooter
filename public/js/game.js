@@ -680,7 +680,7 @@ export class Game {
   onBossDefeated() {
     this.state = 'victory'; this.stateT = 0; this.victorySent = false;
     this.p.score += Math.max(0, Math.round((this.zone.par - this.zoneT) * 10)) * 10;
-    this.hud.banner('MISSION ACCOMPLIE', 'TITAN-90 DÉTRUIT', 3.5);
+    this.hud.banner('MISSION ACCOMPLIE', `${this.boss ? this.boss.name : 'BOSS'} DÉTRUIT`, 3.5);
     this.audio.stopMusic(); this.audio.play('victory');
   }
 
@@ -742,6 +742,20 @@ export class Game {
   }
 
   // =================================================================== outils de test
+  /** Outil de test : téléporte la caméra au début du combat de la zone i */
+  debugJump(i) {
+    this.clearEntities();
+    for (let k = 0; k <= i; k++) {
+      const z = this.level.zones[k];
+      for (const id of [...(z.open || []), ...(z.openOnArrive || [])]) this.openDoor(id);
+    }
+    const z = this.level.zones[i];
+    this.zone = z; this.zoneIdx = i; this.basePos = v3(z.pos);
+    const yp = yawPitchTo(this.basePos, v3(z.look)); this.baseYaw = yp.yaw; this.basePitch = yp.pitch;
+    this.aimYaw = this.aimPitch = 0;
+    this.arrive();
+  }
+
   debugAimAt(ent) {
     const ap = ent.aimPoint || ent.chestPos;
     const yp = yawPitchTo(this.camera.position, ap);

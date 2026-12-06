@@ -10,13 +10,14 @@ import { LEVELS } from './levels/index.js';
 import { fmtScore, fmtTime, clamp } from './util.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['screen-title', 'screen-menu', 'screen-help', 'screen-scores', 'screen-settings', 'screen-pause', 'screen-continue', 'screen-results', 'layout-editor'];
+const SCREENS = ['screen-title', 'screen-menu', 'screen-levels', 'screen-help', 'screen-scores', 'screen-settings', 'screen-pause', 'screen-continue', 'screen-results', 'layout-editor'];
 window.__errors = [];
 
 class App {
   constructor() {
     this.settings = new Settings();
-    this.scores = new Scores();
+    this.scoreTables = {};
+    this.scoresView = 0; // niveau affiché dans l'écran des records
     this.audio = new Audio();
     this.audio.sfxVol = this.settings.get('sfxVolume'); this.audio.musicVol = this.settings.get('musicVolume');
     this.hud = new Hud();
@@ -146,14 +147,82 @@ class App {
     buildSettingsForm($('settings-form'), this.settings);
   }
 
-  action(act) {
+  /** Records du niveau courant */
+  get scores() { return this.scoresFor(this.levelIndex); }
+  scoresFor(i) {
+    const id = LEVELS[i].id;
+    if (!this.scoreTables[id]) this.scoreTables[id] = new Scores(id);
+    return this.scoreTables[id];
+  }
+  get levelIndex() { return Math.max(0, LEVELS.indexOf(this.game.level)); }
+
+  showScores(i, highlight = -1) {
+    this.scoresView = i;
+    $('scores-level').textContent = `MISSION ${i + 1} — ${LEVELS[i].name}`;
+    this.scoresFor(i).render($('scores-table'), highlight);
+    this.show('screen-scores');
+  }
+
+  /** Écran de choix de la mission */
+  showLevels() {
+    this.state = 'menu';
+    const list = $('level-list'); list.innerHTML = '';
+    LEVELS.forEach((L, i) => {
+      const b = document.createElement('button'); b.className = 'level-card'; b.dataset.act = 'level'; b.dataset.level = i;
+      b.style.setProperty('--c', L.color || '#29f0ff');
+      const best = this.scoresFor(i).list.find((e) => e.date);
+      const add = (cls, txt) => { const d = document.createElement('div'); d.className = cls; d.textContent = txt; b.appendChild(d); return d; };
+      add('lc-num', `MISSION ${i + 1}`);
+      add('lc-stars', '★'.repeat(L.stars || i + 1));
+      add('lc-name', L.name);
+      add('lc-desc', L.description || '');
+      add('lc-boss', 'BOSS : ' + (L.zones[L.zones.length - 1].boss || {}).name);
+      add('lc-best', best ? `RECORD ${String(best.score).padStart(7, '0')}` : 'RECORD —');
+      list.appendChild(b);
+    });
+    this.show('screen-levels');
+  }
+
+  /** Charge (si besoin) puis lance la mission i */
+  playLevel(i) {
+    if (i < 0 || i >= LEVELS.length) return;
+    if (this.game.level === LEVELS[i]) { this.startGame(); return; }
+    $('loading').classList.remove('hidden');
+    this.show(null);
+    // laisse le navigateur afficher « CHARGEMENT » avant le travail synchrone
+    setTimeout(() => {
+      try { this.loadLevel(i); } catch (e) { console.error(e); window.__errors.push(String(e && e.stack || e)); }
+      $('loading').classList.add('hidden');
+      this.startGame();
+    }, 40);
+  }
+
+  loadLevel(i) {
+    const old = this.game;
+    old.clearEntities();
+    const dispose = (root) => root.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+    });
+    dispose(old.scene); dispose(old.viewmodel.scene);
+    this.renderer.renderLists.dispose();
+    this.game = new Game(this, LEVELS[i]);
+    this.resize();
+    this.game.prewarm(this.renderer);
+  }
+
+  action(act, el) {
     switch (act) {
-      case 'play': this.startGame(); break;
+      case 'play': this.showLevels(); break;
+      case 'level': this.playLevel(Number(el.dataset.level)); break;
+      case 'next': this.playLevel(this.levelIndex + 1); break;
+      case 'scores-prev': this.showScores((this.scoresView + LEVELS.length - 1) % LEVELS.length); break;
+      case 'scores-next': this.showScores((this.scoresView + 1) % LEVELS.length); break;
       case 'settings':
         this.settingsReturn = this.state === 'paused' ? 'screen-pause' : 'screen-menu';
         buildSettingsForm($('settings-form'), this.settings);
         this.show('screen-settings'); break;
-      case 'scores': this.scores.render($('scores-table')); this.show('screen-scores'); break;
+      case 'scores': this.showScores(this.levelIndex); break;
       case 'help': this.show('screen-help'); break;
       case 'back':
         if (this.state === 'paused' && this.settingsReturn === 'screen-pause') this.show('screen-pause');
@@ -312,6 +381,7 @@ class App {
       d.append(s1, s2); box.appendChild(d);
     });
     $('res-total').textContent = 'TOTAL ' + fmtScore(r.total);
+    $('btn-next').classList.toggle('hidden', !(r.victory && this.levelIndex + 1 < LEVELS.length));
     $('res-rank').innerHTML = r.victory ? `RANG <b>${r.rank}</b>` : '';
     const ne = $('name-entry');
     if (this.scores.qualifies(r.total)) {
@@ -330,9 +400,8 @@ class App {
     this.nameEntry.destroy(); this.nameEntry = null;
     $('name-entry').classList.add('hidden'); $('res-btns').classList.remove('hidden');
     this.hud.hi(this.scores.best);
-    this.scores.render($('scores-table'), idx);
-    this.show('screen-scores');
     this.state = 'menu';
+    this.showScores(this.levelIndex, idx);
   }
 }
 
