@@ -85,7 +85,7 @@ button { font-family: inherit; touch-action: manipulation; }
 }
 #hud-grenades i.empty { background: #333; border-color: #555; }
 #hud-reload {
-  position: absolute; bottom: 38px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  position: absolute; bottom: 96px; left: 50%; transform: translateX(-50%); white-space: nowrap;
   color: var(--red); font-weight: 900; font-size: 22px; font-style: italic; letter-spacing: 2px;
   text-shadow: 0 0 8px #f00, 2px 2px 0 #000; animation: blinkAnim .4s steps(2) infinite;
 }
@@ -340,3 +340,45 @@ body.force-rotate #rotate { display: flex; }
 .le-bar span { flex-basis: 100%; text-align: center; }
 .le-bar input[type=range] { width: 110px; }
 .le-bar .mbtn.small { padding: 4px 10px; font-size: 11px; margin: 0; }
+
+/* ---------- Armes ---------- */
+#hud-weapons {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--sab) + 46px);
+  display: flex; gap: 4px; pointer-events: auto;
+}
+.wslot {
+  min-width: 46px; padding: 2px 3px 2px; position: relative; border-radius: 6px; text-align: center; cursor: pointer;
+  background: rgba(0,0,0,.45); border: 2px solid rgba(255,255,255,.25); color: #cdd;
+  font-weight: 900; font-size: 10px; letter-spacing: .5px; line-height: 1.1; touch-action: none;
+  text-shadow: 1px 1px 0 #000; display: flex; flex-direction: column; align-items: center;
+}
+.wslot i { font-style: normal; font-size: 16px; line-height: 1.1; filter: grayscale(.6); }
+.wslot.on i { filter: none; }
+.wslot span { font-size: 9px; }
+.wslot b { position: absolute; left: 3px; top: 1px; font-size: 9px; color: #889; }
+.wslot.on { border-color: var(--c); color: #fff; background: color-mix(in srgb, var(--c) 30%, rgba(0,0,0,.55)); box-shadow: 0 0 8px var(--c); }
+.wslot.on b { color: var(--c); }
+@media (pointer: coarse) { .wslot b { display: none; } }
+#weapon-name {
+  position: absolute; left: 50%; top: 62%; transform: translateX(-50%); opacity: 0; white-space: nowrap;
+  font-weight: 900; font-style: italic; font-size: 22px; letter-spacing: 3px; text-shadow: 2px 2px 0 #000, 0 0 10px currentColor;
+}
+#weapon-name.show { animation: wname 1s ease-out; }
+@keyframes wname { 0% { opacity: 0; transform: translateX(-50%) scale(1.4); } 15% { opacity: 1; transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
+/* munitions selon l'arme */
+#hud-ammo.k-shotgun i { width: 10px; height: 18px; border-radius: 2px; background: linear-gradient(#ff9a7a, #d02a10 50%, #a07020 70%, #ffd040); box-shadow: 0 0 4px #f60; }
+#hud-ammo.k-sniper i { width: 8px; height: 28px; background: linear-gradient(#e0ffe0, #40ff70 40%, #1a8030); box-shadow: 0 0 4px #4f8; }
+#hud-ammo.k-rocket i { width: 12px; height: 28px; border-radius: 6px 6px 2px 2px; background: linear-gradient(#ff8aa0, #ff2bd6 40%, #6a1060); box-shadow: 0 0 6px #f2d; }
+#hud-ammo i.empty { background: #333 !important; box-shadow: none !important; }
+.ammo-num { font-family: var(--mono); font-weight: 900; font-size: 22px; color: #ffe23a; text-shadow: 0 0 6px #f80, 2px 2px 0 #000; }
+.ammo-num small { font-size: 13px; color: #cba; }
+.ammo-bar { display: inline-block; width: 90px; height: 10px; margin-left: 8px; border: 2px solid #fff; border-radius: 3px; background: #222; vertical-align: middle; overflow: hidden; }
+.ammo-bar span { display: block; height: 100%; background: linear-gradient(90deg, #ffc400, #fff6b0); }
+/* lunette du sniper */
+#scope { position: absolute; inset: 0; opacity: 0; transition: opacity .12s; pointer-events: none;
+  background: radial-gradient(circle at center, transparent 0, transparent min(40vh, 30vw), #000 calc(min(40vh, 30vw) + 2px)); }
+#scope.on { opacity: 1; }
+#scope i, #scope b { position: absolute; left: 50%; top: 50%; background: rgba(0,0,0,.85); }
+#scope i { width: min(80vh, 60vw); height: 2px; transform: translate(-50%, -50%); }
+#scope b { width: 2px; height: min(80vh, 60vw); transform: translate(-50%, -50%); }
+#scope::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #ff2040; box-shadow: 0 0 6px #f00; }

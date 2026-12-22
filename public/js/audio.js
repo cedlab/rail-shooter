@@ -91,6 +91,32 @@ export class Audio {
     this.osc('sine', 160, 45, 0.12, 0.8);
     this.osc('square', 900, 200, 0.04, 0.12);
   }
+  s_smg() {
+    if (!this.gate('smg', 45)) return;
+    this.noise(0.07, 0.5, 'lowpass', 7000, 1200, 0.7);
+    this.osc('sine', 200, 70, 0.07, 0.55);
+    this.osc('square', 1400, 400, 0.03, 0.08);
+  }
+  s_shotgun() {
+    this.noise(0.35, 1.0, 'lowpass', 4000, 200, 0.6);
+    this.noise(0.08, 0.7, 'highpass', 2500, 2500, 0.5);
+    this.osc('sine', 110, 30, 0.3, 1.0);
+    // pompe : clac-clac
+    this.noise(0.05, 0.5, 'bandpass', 1800, 1800, 3, 0.3); this.noise(0.05, 0.5, 'bandpass', 1400, 1400, 3, 0.42);
+  }
+  s_sniper() {
+    this.noise(0.5, 1.0, 'lowpass', 9000, 300, 0.5);
+    this.osc('sine', 180, 35, 0.45, 1.0);
+    this.osc('triangle', 2400, 600, 0.12, 0.25);
+    this.noise(0.6, 0.25, 'bandpass', 900, 400, 1, 0.12); // écho
+    this.noise(0.05, 0.4, 'bandpass', 2200, 2200, 3, 0.45);
+  }
+  s_rocket() {
+    this.noise(0.9, 0.7, 'bandpass', 600, 3000, 1.2);
+    this.osc('sawtooth', 90, 260, 0.6, 0.25);
+    this.osc('sine', 140, 40, 0.25, 0.8);
+  }
+  s_switch() { this.noise(0.04, 0.4, 'bandpass', 2500, 2500, 3); this.noise(0.05, 0.4, 'bandpass', 1600, 1600, 3, 0.12); this.osc('square', 500, 650, 0.05, 0.08, 0.12); }
   s_empty() { this.osc('square', 1800, 1700, 0.025, 0.2); this.noise(0.03, 0.3, 'highpass', 4000); }
   s_reload() {
     this.noise(0.05, 0.4, 'bandpass', 2500, 2500, 3);

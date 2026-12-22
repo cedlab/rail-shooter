@@ -3,16 +3,15 @@ import * as THREE from 'three';
 import { World } from './world.js';
 import { Effects } from './effects.js';
 import { Viewmodel } from './weapon.js';
-import { Enemy, Hostage, Item, Grenade, createPrewarmSet } from './entities.js';
+import { Enemy, Hostage, Item, Grenade, Rocket, createPrewarmSet } from './entities.js';
+import { WEAPONS } from './weapons.js';
 import { Boss } from './boss.js';
 import { clamp, lerp, damp, rand, smoothstep, lerpAngle, wrapAngle, yawPitchTo, v3, DEG } from './util.js';
 
-const MAG = 12;
 const START_LIVES = 5;
 const MAX_LIVES = 9;
-const RELOAD_TIME = 1.05;
-const FIRE_INTERVAL = 0.125;   // rafale ≈ 8 coups/s
-const FOV_HIP = 64, FOV_ADS = 46;
+const FOV_HIP = 64;
+const SWITCH_TIME = 0.4; // changement d'arme (s)
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _fwd = new THREE.Vector3(), _ray = new THREE.Ray();
 const _rc = new THREE.Raycaster();
@@ -33,7 +32,7 @@ export class Game {
     this.world = new World(scene); this.world.build(level.scenery); this.world.camera = this.camera;
     this.effects = new Effects(scene);
     this.viewmodel = new Viewmodel();
-    this.entities = []; this.targets = [];
+    this.entities = []; this.targets = []; this.rockets = [];
     this.grenadesInAir = [];
     this.time = 0; this.paused = false;
     this.state = 'attract';
@@ -61,7 +60,7 @@ export class Game {
     for (const d of Object.values(this.world.doors)) d.reset();
     this.effects.clear();
     this.p = {
-      lives: START_LIVES, ammo: MAG, grenades: 3, reloadT: -1, cover: 0, fireCd: 0, invuln: 0, emptyLatch: false,
+      lives: START_LIVES, ammo: WEAPONS[0].mag, weapon: 0, ammoBy: WEAPONS.map((w) => w.mag), switchT: 0, grenades: 3, reloadT: -1, cover: 0, fireCd: 0, invuln: 0, emptyLatch: false,
       score: 0, combo: 0, maxCombo: 0, shots: 0, hits: 0, kills: 0, weak: 0, hostSaved: 0, hostHit: 0, continues: 0, time: 0,
       ads: 0, throwCd: 0,
     };
@@ -75,6 +74,7 @@ export class Game {
     this.fov = FOV_HIP; this.camera.fov = FOV_HIP; this.camera.updateProjectionMatrix();
     this.boss = null; this.bossShown = false; this.armorMsgT = 0;
     this.input.resetAds();
+    this.viewmodel.setWeapon(WEAPONS[0].id, true);
     this.hud.banner(this.level.subtitle, this.level.name, 2.4);
     this.audio.playMusic('stage');
     this.time = 0;
@@ -84,7 +84,8 @@ export class Game {
   clearEntities() {
     for (const e of this.entities) e.remove();
     for (const g of this.grenadesInAir) g.remove();
-    this.entities.length = 0; this.grenadesInAir.length = 0;
+    for (const r of this.rockets || []) r.remove();
+    this.entities.length = 0; this.grenadesInAir.length = 0; this.rockets = [];
   }
 
   addEntity(e) { this.entities.push(e); return e; }
@@ -223,6 +224,8 @@ export class Game {
     this.updatePlayer(dt);
     for (const e of this.entities) e.update(dt);
     for (const g of this.grenadesInAir) g.update(dt);
+    for (const r of this.rockets) r.update(dt);
+    if (this.rockets.length) this.rockets = this.rockets.filter((r) => r.alive);
     if (this.entities.some((e) => e.removed)) this.entities = this.entities.filter((e) => !e.removed);
     this.grenadesInAir = this.grenadesInAir.filter((g) => g.alive);
     this.effects.update(dt);
@@ -249,23 +252,31 @@ export class Game {
     p.invuln = Math.max(0, p.invuln - dt);
     p.throwCd = Math.max(0, p.throwCd - dt);
     p.fireCd -= dt;
+    const w = this.w;
+
+    // ---- changement d'arme
+    if (p.switchT > 0) p.switchT -= dt;
+    if (canAct) {
+      if (inp.weaponSelect != null) this.selectWeapon(inp.weaponSelect);
+      else if (inp.weaponDelta) this.selectWeapon((p.weapon + inp.weaponDelta + WEAPONS.length) % WEAPONS.length);
+    }
 
     // ---- couvert
     const wantCover = this.input.cover && canAct;
     const wasCovered = p.cover > 0.5;
     p.cover = damp(p.cover, wantCover ? 1 : 0, 16, dt);
     const covered = p.cover > 0.5;
-    if (covered && !wasCovered && p.ammo < MAG && p.reloadT < 0) this.startReload();
+    if (covered && !wasCovered && p.ammo < w.mag && p.reloadT < 0) this.startReload();
 
     // ---- visée (ADS)
     const ads = this.input.ads && !covered && p.reloadT < 0 && canAct;
     p.ads = damp(p.ads, ads ? 1 : 0, 14, dt);
-    const fov = lerp(FOV_HIP, FOV_ADS, p.ads);
+    const fov = lerp(FOV_HIP, this.w.adsFov, p.ads);
     if (Math.abs(fov - this.camera.fov) > 0.05) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
 
     // ---- rotation de la caméra
     const assist = this.aimAssistFactor();
-    const adsMul = lerp(1, S.get('adsSensitivity'), p.ads);
+    const adsMul = lerp(1, S.get('adsSensitivity') * (this.w.adsSens ? this.w.adsSens / 0.6 : 1), p.ads);
     const tSens = 0.0042 * S.get('sensitivity') * adsMul * assist;
     const mSens = 0.0021 * S.get('mouseSensitivity') * adsMul * assist;
     const inv = S.get('invertY') ? -1 : 1;
@@ -280,9 +291,9 @@ export class Game {
     // ---- rechargement
     if (p.reloadT >= 0) {
       p.reloadT += dt * (covered ? 1.25 : 1);
-      if (p.reloadT >= RELOAD_TIME) { p.reloadT = -1; p.ammo = MAG; p.emptyLatch = false; this.audio.play('reloadDone'); }
+      if (p.reloadT >= this.w.reload) { p.reloadT = -1; p.ammo = this.w.mag; p.emptyLatch = false; this.audio.play('reloadDone'); }
     }
-    if (inp.reload && canAct && p.ammo < MAG && p.reloadT < 0) this.startReload();
+    if (inp.reload && canAct && p.ammo < this.w.mag && p.reloadT < 0) this.startReload();
 
     // ---- état du réticule (raycast sur les cibles)
     this.applyCamera(dt);
@@ -292,21 +303,22 @@ export class Game {
 
     // ---- tir au toucher (pistolet optique)
     const taps = inp.taps || [];
-    const canShoot = canAct && !covered && p.reloadT < 0;
-    if (taps.length) {
-      if (canShoot) for (const t of taps) { this.tapShoot(t.x, t.y); p.fireCd = FIRE_INTERVAL; }
+    const canShoot = canAct && !covered && p.reloadT < 0 && p.switchT <= 0;
+    if (taps.length && canShoot) {
+      // les tapotements tirent tout de suite, mais pas plus vite que la cadence de l'arme lente
+      for (const t of taps) { if (p.fireCd > this.w.interval - 0.1) continue; this.tapShoot(t.x, t.y); p.fireCd = this.w.interval; }
     }
     const hold = this.input.holdPoint;
     if (hold && canShoot && p.fireCd <= 0) {
-      if (p.ammo > 0) { this.tapShoot(hold.x, hold.y); p.fireCd = FIRE_INTERVAL; }
+      if (p.ammo > 0) { this.tapShoot(hold.x, hold.y); p.fireCd = this.w.interval; }
       else if (!p.emptyLatch) { p.emptyLatch = true; this.audio.play('empty'); if (S.get('autoReload')) this.startReload(); }
     }
     // ---- tir
     const autoFire = S.get('autoFire') && this.crossState === 'enemy' && aimHit && !aimHit.ent.isItem;
     const wantFire = (this.input.fire || autoFire) && canAct;
     if (!this.input.fire && !hold) p.emptyLatch = false;
-    if (wantFire && !covered && p.reloadT < 0 && p.fireCd <= 0) {
-      if (p.ammo > 0) { this.shoot(); p.fireCd = autoFire && !this.input.fire ? 0.16 : FIRE_INTERVAL; }
+    if (wantFire && !covered && p.reloadT < 0 && p.switchT <= 0 && p.fireCd <= 0) {
+      if (p.ammo > 0) { this.shoot(); p.fireCd = autoFire && !this.input.fire ? Math.max(0.16, this.w.interval) : this.w.interval; }
       else if (!p.emptyLatch) {
         p.emptyLatch = true; this.audio.play('empty'); p.fireCd = 0.25;
         if (S.get('autoReload')) this.startReload();
@@ -317,8 +329,9 @@ export class Game {
 
     // ---- arme en vue subjective
     this.viewmodel.update(dt, {
-      ads: p.ads > 0.5, cover: p.cover, reloadK: p.reloadT >= 0 ? p.reloadT / RELOAD_TIME : 0,
+      ads: p.ads > 0.5, cover: p.cover, reloadK: p.reloadT >= 0 ? p.reloadT / this.w.reload : 0,
       moving: this.state === 'move', time: this.time, sway: this.sway,
+      scoped: this.w.id === 'sniper', loaded: p.ammo > 0,
     });
     this.recoil = damp(this.recoil, 0, 12, dt);
     this.shakeAmp = damp(this.shakeAmp, 0, 5, dt);
@@ -442,51 +455,140 @@ export class Game {
   }
 
   startReload() {
-    const p = this.p; if (p.reloadT >= 0 || p.ammo >= MAG) return;
+    const p = this.p; if (p.reloadT >= 0 || p.ammo >= this.w.mag) return;
     p.reloadT = 0; this.audio.play('reload');
   }
 
-  shoot(dir = null) {
+  /** Arme en main */
+  get w() { return WEAPONS[this.p ? this.p.weapon : 0]; }
+
+  selectWeapon(i) {
     const p = this.p;
-    p.ammo--; p.shots++;
-    this.audio.play('shot');
-    this.viewmodel.fire();
-    this.recoil += (dir ? 0.004 : 0.012) * (1 - p.ads * 0.6);
-    // dispersion : faible en visée, nulle quand on tire en touchant l'écran
-    const spread = dir ? 0 : lerp(0.012, 0.0015, p.ads);
-    const sx = (Math.random() - 0.5) * 2 * spread, sy = (Math.random() - 0.5) * 2 * spread;
-    const hit = this.pickTarget(sx, sy, dir);
-    const cam = this.camera;
-    if (hit) { this.handleHit(hit); return; }
-    // impact sur le décor
-    const env = this.world.raycast(_ray, 250);
-    if (env) {
-      this.effects.burst(env.point, env.normal, 6, 0xffd080, 4, 0.8);
-      this.effects.spark(env.point, _v2.copy(env.normal).multiplyScalar(0.5), 0x999999, 0.5, 1);
-      this.effects.hole(env.point, env.normal);
-      if (env.distance < 40) this.audio.play('wall');
-    }
-    void cam;
-    // tir dans le vide pendant un combat : le combo est perdu
-    if (this.state === 'combat' && p.combo > 0) { p.combo = 0; }
+    if (i == null || i < 0 || i >= WEAPONS.length || i === p.weapon) return;
+    p.ammoBy[p.weapon] = p.ammo;
+    p.weapon = i; p.ammo = p.ammoBy[i];
+    p.reloadT = -1; p.switchT = SWITCH_TIME; p.emptyLatch = false;
+    this.viewmodel.setWeapon(WEAPONS[i].id);
+    this.audio.play('switch');
+    this.hud.weaponName(WEAPONS[i]);
   }
 
-  handleHit(h) {
+  /** Direction dispersée dans un cône d'angle `s` autour de `dir` */
+  jitter(dir, s) {
+    if (s <= 0) return dir.clone();
+    const u = _v2.set(0, 1, 0).cross(dir); if (u.lengthSq() < 1e-6) u.set(1, 0, 0); u.normalize();
+    const v = new THREE.Vector3().crossVectors(dir, u);
+    const r = s * Math.sqrt(Math.random()), a = Math.random() * Math.PI * 2;
+    return dir.clone().addScaledVector(u, r * Math.cos(a)).addScaledVector(v, r * Math.sin(a)).normalize();
+  }
+
+  /** Cibles traversées par un rayon (jusqu'à `max` entités, arrêt sur le décor et les otages) */
+  pickAll(dir, max = 1) {
+    const cam = this.camera;
+    _ray.set(cam.position, dir);
+    this.buildTargets();
+    _rc.ray.copy(_ray); _rc.far = 250; _rc.near = 0;
+    const out = [], seen = new Set();
+    const env = this.world.raycast(_ray, 250);
+    const limit = env ? env.distance : 250;
+    for (const h of _rc.intersectObjects(this.targets, false)) {
+      if (h.distance > limit) break;
+      const ent = h.object.userData.ent;
+      if (!ent || !ent.alive || seen.has(ent)) continue;
+      seen.add(ent);
+      out.push({ ent, part: h.object.userData.part, point: h.point, distance: h.distance });
+      if (out.length >= max || ent.isHostage || ent.isBoss) break;
+    }
+    return { hits: out, env: out.length ? null : env };
+  }
+
+  /** Premier obstacle (cible ou décor) sur un segment — utilisé par les roquettes */
+  rayHit(origin, dir, far) {
+    _ray.set(origin, dir);
+    this.buildTargets();
+    _rc.ray.copy(_ray); _rc.far = far; _rc.near = 0;
+    let best = null;
+    for (const h of _rc.intersectObjects(this.targets, false)) { const e = h.object.userData.ent; if (e && e.alive) { best = h; break; } }
+    const env = this.world.raycast(_ray, best ? best.distance : far);
+    if (env && (!best || env.distance < best.distance)) return { point: env.point, distance: env.distance };
+    return best ? { point: best.point, distance: best.distance } : null;
+  }
+
+  /** Muzzle approximatif dans le monde (pour les traçantes et les roquettes) */
+  muzzleWorld() {
+    const cam = this.camera;
+    return cam.position.clone().add(new THREE.Vector3(0.18 * (1 - this.p.ads), -0.14, -0.6).applyQuaternion(cam.quaternion));
+  }
+
+  shoot(dir = null) {
+    const p = this.p, w = this.w, cam = this.camera;
+    p.ammo--; p.shots++;
+    this.audio.play(w.sound);
+    this.viewmodel.fire();
+    this.recoil += (dir ? 0.4 : 1) * w.recoil * (1 - p.ads * 0.6);
+    if (w.recoil >= 0.04) this.shake(w.rocket ? 0.35 : 0.2);
+    const base = dir ? dir.clone() : new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+    // dispersion : nulle quand on vise en touchant l'écran (sauf les plombs du fusil à pompe)
+    const spread = (dir && w.pellets <= 1) ? 0 : lerp(w.spread[0], w.spread[1], p.ads);
+    if (w.rocket) {
+      const d = this.jitter(base, spread);
+      this.rockets.push(new Rocket(this, this.muzzleWorld(), d, w));
+      return;
+    }
+    // regroupe les impacts par cible (les plombs d'un même tir s'additionnent)
+    const groups = new Map();
+    let envShown = 0, lastPoint = null;
+    for (let i = 0; i < (w.pellets || 1); i++) {
+      const d = this.jitter(base, spread);
+      const { hits, env } = this.pickAll(d, w.pierce || 1);
+      for (const h of hits) {
+        let dmg = w.dmg;
+        if (w.falloff) dmg *= clamp(1.35 - h.distance / 18, 0.3, 1);
+        const key = h.ent;
+        if (!groups.has(key)) groups.set(key, new Map());
+        const parts = groups.get(key);
+        const g = parts.get(h.part) || { h, dmg: 0 };
+        g.dmg += dmg; parts.set(h.part, g);
+        lastPoint = h.point;
+      }
+      if (!hits.length && env && envShown < 4) {
+        envShown++; lastPoint = env.point;
+        this.effects.burst(env.point, env.normal, w.pellets > 1 ? 3 : 6, 0xffd080, 4, 0.8);
+        this.effects.spark(env.point, _v2.copy(env.normal).multiplyScalar(0.5), 0x999999, 0.5, 1);
+        this.effects.hole(env.point, env.normal);
+        if (env.distance < 40 && envShown === 1) this.audio.play('wall');
+      }
+    }
+    // traçante du sniper
+    if (w.pierce) this.effects.tracer(this.muzzleWorld(), lastPoint || cam.position.clone().addScaledVector(base, 120), 0xb0ffc0, 0.035, 0.2);
+    let counted = false, anyTarget = false;
+    for (const parts of groups.values()) {
+      for (const g of parts.values()) {
+        anyTarget = true;
+        if (this.handleHit(g.h, g.dmg, !counted)) counted = true;
+      }
+    }
+    if (w.pierce && groups.size >= 2) { const sp = this.toScreen(lastPoint); this.hud.floater(`TRANSPERCÉ x${groups.size}`, sp.x, sp.y - 40, 'weak'); }
+    // tir dans le vide pendant un combat : le combo est perdu
+    if (!anyTarget && this.state === 'combat' && p.combo > 0) p.combo = 0;
+  }
+
+  /** Applique un impact ; retourne vrai si un ennemi a été touché. `count` : compte pour la précision/le combo */
+  handleHit(h, dmg = 1, count = true) {
     const ent = h.ent, p = this.p;
-    const r = ent.hit(h.part, 1, h.point);
-    if (!r) return;
+    const r = ent.hit(h.part, dmg, h.point);
+    if (!r) return false;
     const sp = this.toScreen(h.point);
-    if (r.hostage) { this.hostageHurt(ent, sp); return; }
-    if (r.item) { this.collect(r.item, sp, h.point); return; }
+    if (r.hostage) { this.hostageHurt(ent, sp); return false; }
+    if (r.item) { this.collect(r.item, sp, h.point); return false; }
     if (r.armor) {
       this.effects.burst(h.point, null, 6, 0xffffff, 5);
       this.audio.play('armor');
-      p.hits++;
+      if (count) p.hits++;
       if (this.armorMsgT < this.time) { this.armorMsgT = this.time + 1.2; this.hud.floater('BLINDÉ !', sp.x, sp.y, 'small'); }
-      return;
+      return true;
     }
-    p.hits++;
-    p.combo++; p.maxCombo = Math.max(p.maxCombo, p.combo);
+    if (count) { p.hits++; p.combo++; p.maxCombo = Math.max(p.maxCombo, p.combo); }
     const mult = this.comboMult();
     if (p.combo % 5 === 0 && mult > 1) this.audio.play('combo', mult);
     this.effects.burst(h.point, null, r.weak ? 14 : 8, r.weak ? 0xfff060 : 0xffa040, 5);
@@ -498,6 +600,7 @@ export class Game {
       this.addScore(r.points, sp, `${r.partDestroyed} DÉTRUIT !`, 'weak');
       this.hud.banner(r.partDestroyed + ' HS !', '', 1.0);
     } else if (r.points && r.bossPart) this.addScore(r.points, null);
+    return true;
   }
 
   onKill(ent, r, sp, how) {
@@ -568,14 +671,16 @@ export class Game {
     const d = pos.distanceTo(this.camera.position);
     this.shake(clamp(1.2 - d / 25, 0.15, 1));
     const sp = this.toScreen(pos);
-    let kills = 0;
+    let kills = 0, touched = false;
     for (const e of [...this.entities]) {
       if (!e.alive || e.removed) continue;
       if (e.isBoss) {
         for (const id of Object.keys(e.weak)) {
           if (!e.weak[id].alive) continue;
-          if (e.weakPos(id, _v).distanceTo(pos) < radius + 1.5) {
-            const r = e.hit(id, 5, pos.clone());
+          // roquette : seuls les points faibles proches de l'impact sont touchés
+          const reach = source === 'rocket' ? radius * 0.5 + 0.8 : radius + 1.5;
+          if (e.weakPos(id, _v).distanceTo(pos) < reach) {
+            const r = e.hit(id, source === 'rocket' ? 6 : 5, pos.clone()); touched = true;
             if (r && r.partDestroyed) this.addScore(r.points, this.toScreen(_v), `${r.partDestroyed} DÉTRUIT !`, 'weak');
             else if (r && r.bossKill) this.onKill(e, r, sp);
           }
@@ -587,9 +692,11 @@ export class Game {
       if (e.isItem) { if (e.kind === 'barrel') setTimeout(() => { if (e.alive) { const r = e.hit(); if (r) this.collect(r.item, this.toScreen(e.group.position)); } }, 120); continue; }
       const r = e.hit(e.isHostage ? 'hostage' : 'body', dmg, pos.clone());
       if (!r) continue;
+      if (!r.hostage) touched = true;
       if (r.hostage) { this.hostageHurt(e, this.toScreen(c)); continue; }
-      if (r.killed) { kills++; this.onKill(e, r, this.toScreen(c), source === 'grenade' ? 'GRENADE !' : 'EXPLOSION !'); }
+      if (r.killed) { kills++; this.onKill(e, r, this.toScreen(c), source === 'grenade' ? 'GRENADE !' : source === 'rocket' ? 'ROQUETTE !' : 'EXPLOSION !'); }
     }
+    if (source === 'rocket' && touched) this.p.hits++;
     if (kills >= 2) this.hud.floater(`MULTI x${kills}`, sp.x, sp.y - 50, 'weak');
   }
 
@@ -662,7 +769,7 @@ export class Game {
 
   continueGame() {
     const p = this.p;
-    p.lives = START_LIVES; p.continues++; p.invuln = 2.5; p.ammo = MAG; p.reloadT = -1; p.grenades = Math.max(p.grenades, 3);
+    p.lives = START_LIVES; p.continues++; p.invuln = 2.5; p.ammoBy = WEAPONS.map((w) => w.mag); p.ammo = this.w.mag; p.reloadT = -1; p.grenades = Math.max(p.grenades, 3);
     this.state = this.prevState || 'combat';
     // les ennemis repartent de zéro dans leur cycle d'attaque
     for (const e of this.entities) if (e.attackT != null) { e.attackT = 0; }
@@ -687,7 +794,8 @@ export class Game {
   // =================================================================== HUD
   updateHud() {
     const p = this.p, hud = this.hud;
-    hud.score(p.score); hud.lives(p.lives); hud.ammo(p.ammo, MAG, p.reloadT >= 0); hud.grenades(p.grenades);
+    hud.score(p.score); hud.lives(p.lives); hud.ammo(p.ammo, this.w.mag, p.reloadT >= 0, this.w.id); hud.weapons(p.weapon, p.ammoBy, p.ammo);
+    hud.scope(this.w.id === 'sniper' && p.ads > 0.6); hud.grenades(p.grenades);
     hud.reloadHint(p.ammo === 0 && p.reloadT < 0);
     hud.crosshair(this.crossState, p.ads > 0.5, this.covered);
     hud.cover(this.covered);

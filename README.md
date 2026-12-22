@@ -11,6 +11,18 @@ La caméra suit un parcours et s'arrête dans des zones de combat. **4 missions*
 | 3 | Chaîne de montage | usine : tapis roulants, fonderie, presses | FORGE-01 (surgit de la lave) |
 | 4 | Assaut final | sommet de la tour Robocorp à l'aube | OMEGA-99 |
 
+**5 armes**, toutes disponibles dès le départ (barre en bas de l'écran, touches 1 à 5, molette ou Tab) :
+
+| Arme | Chargeur | Particularité |
+|---|---|---|
+| 🔫 Blaster | 12 | précis, polyvalent |
+| ⚡ Sulfateuse | 40 | tire très vite, moins précise |
+| 💥 Fusil à pompe | 6 | 9 plombs en cône, dévastateur de près |
+| 🎯 Sniper | 5 | lunette ×4, un tir détruit tout, traverse jusqu'à 3 ennemis |
+| 🚀 Lance-roquettes | 3 | roquette explosive (dégâts de zone, idéale contre les boss) |
+
+Les caractéristiques sont dans `public/js/weapons.js` (fichier de données, facile à équilibrer).
+
 Chaque boss a plusieurs points faibles (deux canons, un lance-missiles, puis le noyau). Ennemis : robots, robots lourds, tireurs d'élite (verts, tirent plus vite), drones ; otages à épargner.
 
 ## Jouer
@@ -27,6 +39,7 @@ Chaque boss a plusieurs points faibles (deux canons, un lance-missiles, puis le 
 | Tirer au viseur | boutons **FEU** à droite et à gauche (maintenir = rafale) | clic gauche |
 | Viser (zoom) | **VISER** | clic droit |
 | Recharger | **RECH.** | R |
+| Changer d'arme | barre des armes (en bas) | 1 à 5, molette, Tab |
 | Grenade (3/niveau) | **GREN.** | G |
 | Couvert | maintenir **COUVERT** (pouce gauche) | Espace / Ctrl |
 | Pause | ⏸ | Échap |
@@ -56,6 +69,7 @@ public/                 ← site publié tel quel sur GitHub Pages
 tests/validate-levels.mjs  vérification statique des niveaux (sans navigateur)
 tests/smoke.mjs         test de bout en bout Playwright (interface + niveau 1 joué par un bot)
 tests/levels.mjs        les 4 niveaux joués par le bot
+tests/weapons.mjs       les 5 armes (sélection tactile, tir, lunette)
 ```
 
 ### Ajouter un niveau

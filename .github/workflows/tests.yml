@@ -35,6 +35,11 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
           SPEED: 3
+      - name: Les 5 armes
+        run: xvfb-run -a node tests/weapons.mjs
+        env:
+          BROWSER: ${{ matrix.browser }}
+          SHOTS: test-results/weapons/
       - name: Les 4 niveaux joués par le bot
         run: xvfb-run -a node tests/levels.mjs
         env:

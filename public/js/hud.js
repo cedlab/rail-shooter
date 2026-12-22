@@ -1,5 +1,6 @@
 // Interface de jeu (DOM) : score, vies, munitions, messages, textes flottants
 import { fmtScore } from './util.js';
+import { WEAPONS } from './weapons.js';
 
 // Récupère un élément ; s'il manque (ancienne page en cache), on le crée pour ne pas planter
 const $ = (id) => {
@@ -16,7 +17,7 @@ export class Hud {
       reload: $('hud-reload'), cross: $('crosshair'), hitm: $('hitmarker'), flash: $('flash'), coverV: $('cover-vignette'),
       coverL: $('cover-label'), banner: $('banner'), bMain: $('banner-main'), bSub: $('banner-sub'), floaters: $('floaters'),
       combo: $('hud-combo'), comboN: $('hud-combo-n'), comboX: $('hud-combo-x'), boss: $('hud-boss'), bossFill: $('hud-boss-fill'),
-      bossParts: $('hud-boss-parts'), bossName: $('hud-boss-name'), fps: $('fps'), indicators: $('indicators'), grenadeN: $('tb-grenade-n'),
+      bossParts: $('hud-boss-parts'), bossName: $('hud-boss-name'), fps: $('fps'), weapons: $('hud-weapons'), scope: $('scope'), wname: $('weapon-name'), indicators: $('indicators'), grenadeN: $('tb-grenade-n'),
     };
     this.cache = {};
     this.floaterPool = [];
@@ -46,12 +47,44 @@ export class Hud {
       this.el.lives.innerHTML = h;
     });
   }
-  ammo(n, max, reloading) {
-    this.set('ammo', n + '/' + max + (reloading ? 'r' : ''), () => {
-      let h = ''; for (let i = 0; i < max; i++) h += `<i class="${i < n ? '' : 'empty'}"></i>`;
-      this.el.ammo.innerHTML = h; this.el.ammo.classList.toggle('reloading', !!reloading);
+  ammo(n, max, reloading, kind = 'blaster') {
+    this.set('ammo', n + '/' + max + (reloading ? 'r' : '') + kind, () => {
+      const a = this.el.ammo; a.className = 'k-' + kind;
+      if (max > 14) { // chargeur long : compteur + jauge
+        a.innerHTML = `<span class="ammo-num">${n}<small>/${max}</small></span><span class="ammo-bar"><span style="width:${(n / max) * 100}%"></span></span>`;
+      } else {
+        let h = ''; for (let i = 0; i < max; i++) h += `<i class="${i < n ? '' : 'empty'}"></i>`;
+        a.innerHTML = h;
+      }
+      a.classList.toggle('reloading', !!reloading);
     });
   }
+
+  /** Barre de sélection des armes (toucher une case pour changer d'arme) */
+  weapons(cur, ammoBy, ammoCur) {
+    const el = this.el.weapons;
+    if (!this.wslots) {
+      el.innerHTML = '';
+      this.wslots = WEAPONS.map((w, i) => {
+        const d = document.createElement('div'); d.className = 'wslot'; d.dataset.ctl = 'weapon'; d.dataset.w = i;
+        d.style.setProperty('--c', w.color);
+        d.innerHTML = `<i>${w.icon || ''}</i><span>${w.short}</span><b>${i + 1}</b>`;
+        d.addEventListener('click', () => { if (window.__RS && window.__RS.state === 'playing') window.__RS.game.selectWeapon(i); });
+        el.appendChild(d); return d;
+      });
+    }
+    this.set('wcur', cur, () => this.wslots.forEach((d, i) => d.classList.toggle('on', i === cur)));
+    void ammoBy; void ammoCur;
+  }
+
+  /** Nom de l'arme au centre de l'écran lors d'un changement */
+  weaponName(w) {
+    const el = this.el.wname;
+    el.textContent = w.name; el.style.color = w.color;
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  }
+
+  scope(on) { this.set('scope', on, (v) => { this.el.scope.classList.toggle('on', v); this.el.cross.classList.toggle('hidden', v); }); }
   grenades(n) {
     this.set('gren', n, (x) => {
       let h = ''; for (let i = 0; i < Math.max(3, x); i++) h += `<i class="${i < x ? '' : 'empty'}"></i>`;

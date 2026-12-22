@@ -8,6 +8,7 @@
     "serve": "npx --yes http-server public -p 8080 -c-1",
     "test": "node tests/validate-levels.mjs && node tests/smoke.mjs",
     "test:levels": "node tests/levels.mjs",
+    "test:weapons": "node tests/weapons.mjs",
     "validate": "node tests/validate-levels.mjs",
     "icons": "node tests/make-icons.mjs"
   },

@@ -8,6 +8,7 @@ export class Input {
     this.fire = false; this.ads = false; this.cover = false;
     this.reloadPressed = false; this.grenadePressed = false;
     this.taps = [];            // tirs au toucher en attente (px écran)
+    this.weaponSelect = null; this.weaponDelta = 0; this.lastWheel = 0;
     this.holdPoint = null;     // doigt maintenu sur une cible : rafale à cet endroit
     this.touches = new Map();  // identifier -> { role, x, y }
     this.keysCover = new Set();
@@ -58,6 +59,12 @@ export class Input {
     });
     // -------- clavier
     window.addEventListener('keydown', (e) => this.onKey(e, true));
+    // molette : arme suivante / précédente
+    window.addEventListener('wheel', (e) => {
+      if (!this.enabled) return;
+      const now = performance.now(); if (now - this.lastWheel < 150 || !e.deltaY) return;
+      this.lastWheel = now; this.weaponDelta = e.deltaY > 0 ? 1 : -1;
+    }, { passive: true });
     window.addEventListener('keyup', (e) => this.onKey(e, false));
     window.addEventListener('blur', () => this.releaseAll());
   }
@@ -102,6 +109,7 @@ export class Input {
         if (this.app.settings.get('adsToggle')) this.touchAds = !this.touchAds; else this.touchAds = true;
         this.el.ads.classList.add('active');
       } else if (ctl === 'reload') { rec.role = 'reload'; rec.aim = true; this.reloadPressed = true; this.el.reload.classList.add('active'); }
+      else if (ctl === 'weapon') { rec.role = 'weapon'; this.weaponSelect = Number(btn.dataset.w); }
       else if (ctl === 'grenade') { rec.role = 'grenade'; rec.aim = true; this.grenadePressed = true; this.el.grenade.classList.add('active'); }
       else {
         // n'importe où ailleurs (pouce gauche ou droit) : glisser = viser
@@ -187,6 +195,12 @@ export class Input {
     if (!down) return;
     if (k === 'KeyR') this.reloadPressed = true;
     if (k === 'KeyG') this.grenadePressed = true;
+    if (this.enabled) {
+      // touches 1 à 5 (rangée du haut, même en AZERTY) ou pavé numérique ; Tab = arme suivante
+      if (/^Digit[1-5]$/.test(k)) this.weaponSelect = Number(k.slice(5)) - 1;
+      if (/^Numpad[1-5]$/.test(k)) this.weaponSelect = Number(k.slice(6)) - 1;
+      if (k === 'Tab') { this.weaponDelta = e.shiftKey ? -1 : 1; e.preventDefault(); }
+    }
     if (k === 'Escape' || k === 'KeyP') this.app.onPauseKey();
     if (k === 'Enter') this.app.onEnterKey();
     if (k === 'KeyF' && !this.enabled) { /* rien */ }
@@ -197,7 +211,8 @@ export class Input {
     this.fire = !!(this.touchFire || this.mouseFire);
     this.cover = !!(this.touchCover || this.keysCover.size > 0);
     this.ads = !!(this.touchAds || this.mouseAds);
-    const r = { touchDX: this.aimDX, touchDY: this.aimDY, mouseDX: this.mouseDX, mouseDY: this.mouseDY, reload: this.reloadPressed, grenade: this.grenadePressed, taps: this.taps.splice(0) };
+    const r = { touchDX: this.aimDX, touchDY: this.aimDY, mouseDX: this.mouseDX, mouseDY: this.mouseDY, reload: this.reloadPressed, grenade: this.grenadePressed, taps: this.taps.splice(0), weaponSelect: this.weaponSelect, weaponDelta: this.weaponDelta };
+    this.weaponSelect = null; this.weaponDelta = 0;
     this.aimDX = this.aimDY = this.mouseDX = this.mouseDY = 0;
     this.reloadPressed = this.grenadePressed = false;
     return r;

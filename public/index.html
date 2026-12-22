@@ -27,6 +27,7 @@
     <div id="hud" class="hidden">
       <div id="flash"></div>
       <div id="cover-vignette"></div>
+      <div id="scope"><i></i><b></b></div>
       <div id="hud-top-left" class="hud-block">
         <div class="hud-label">1UP</div>
         <div id="hud-score" class="hud-score">0000000</div>
@@ -44,6 +45,8 @@
         <div id="hud-lives"></div>
         <button id="btn-pause" class="hud-pause" aria-label="Pause" data-ctl="pause">II</button>
       </div>
+      <div id="hud-weapons"></div>
+      <div id="weapon-name"></div>
       <div id="hud-bottom">
         <div id="hud-ammo"></div>
         <div id="hud-reload" class="hidden">RECHARGER !</div>
@@ -116,6 +119,7 @@
               <li><b>VISER</b> : zoom et précision</li>
               <li><b>RECH.</b> : recharger — <b>GREN.</b> : grenade</li>
               <li><b>COUVERT</b> (pouce gauche, maintenir) : se baisser</li>
+              <li><b>Barre des armes</b> (en bas) : toucher une arme pour la prendre</li>
             </ul>
           </div>
           <div>
@@ -125,6 +129,7 @@
               <li><b>Clic droit</b> : viser (zoom)</li>
               <li><b>R</b> : recharger — <b>G</b> : grenade</li>
               <li><b>Espace / Ctrl</b> : couvert — <b>Échap</b> : pause</li>
+              <li><b>1 à 5</b>, <b>molette</b> ou <b>Tab</b> : changer d'arme</li>
             </ul>
           </div>
         </div>
@@ -135,6 +140,7 @@
           <li>Ne tire pas sur les <b>otages</b> (androïdes jaunes) : tu perdrais une vie.</li>
           <li>Vise les <b>points faibles</b> (têtes, noyaux lumineux), enchaîne les touches pour les <b>combos</b>.</li>
           <li>Tire sur les bonus : ❤ vie, 💣 grenade, ★ points. Les barils rouges explosent !</li>
+          <li><b>5 armes</b> : Blaster (précis), Sulfateuse (très rapide), Fusil à pompe (dévastateur de près), Sniper (zoom, traverse les ennemis), Lance-roquettes (explosions).</li>
         </ul>
         <button class="mbtn" data-act="back">RETOUR</button>
       </div>

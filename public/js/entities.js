@@ -507,3 +507,33 @@ export function createPrewarmSet(game) {
   return set.map((b) => b.group);
 }
 void DEG;
+
+/** Roquette tirée par le joueur : vole tout droit et explose au premier contact */
+export class Rocket {
+  constructor(game, from, dir, w) {
+    this.game = game; this.alive = true; this.w = w;
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(G.cyl, MAT.missile); body.scale.set(0.07, 0.5, 0.07); body.rotation.x = Math.PI / 2; g.add(body);
+    const tip = new THREE.Mesh(G.sphere, MAT.missileTip); tip.scale.set(0.07, 0.07, 0.14); tip.position.z = -0.27; g.add(tip);
+    const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: textures.glow(), color: 0xffa040, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    flame.position.z = 0.32; flame.scale.set(0.6, 0.6, 1); g.add(flame);
+    g.position.copy(from); g.lookAt(from.clone().sub(dir)); // l'arrière de la roquette regarde vers le joueur
+    game.scene.add(g); this.g = g;
+    this.dir = dir.clone().normalize(); this.speed = 42; this.life = 2.5; this.smokeT = 0;
+  }
+  update(dt) {
+    if (!this.alive) return;
+    this.life -= dt;
+    const step = this.speed * dt;
+    const hit = this.game.rayHit(this.g.position, this.dir, step + 0.3);
+    if (hit || this.life <= 0) {
+      const p = hit ? hit.point.clone().addScaledVector(this.dir, -0.25) : this.g.position.clone();
+      this.remove();
+      this.game.explode(p, this.w.radius, this.w.blast, 'rocket');
+      return;
+    }
+    this.g.position.addScaledVector(this.dir, step);
+    this.smokeT -= dt; if (this.smokeT <= 0) { this.smokeT = 0.035; this.game.effects.smoke(this.g.position, 0.45); }
+  }
+  remove() { this.alive = false; this.g.removeFromParent(); }
+}
